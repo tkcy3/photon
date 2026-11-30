@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.2';
+const VER='0.10.3';
 const CHANGES=[
+  ['0.10.3','2026-11-30',['🕸 重力のゆがみがわかる方眼の線を、動いているときも止まっているときも一段濃くしました']],
   ['0.10.2','2026-11-30',['🔭 止まったときの「未来の軌道」を、画面の中のすべての弾に出すようにしました（これまでは近くの弾だけ）。遠い弾ほど薄く表示します']],
   ['0.10.1','2026-11-30',['🌌 背景の天の川も、暗黒物質や重力源のまわりで重力レンズによってゆがむようにしました']],
   ['0.10.0','2026-11-30',['🕳 暗黒物質の穴が、ふいに現れて沈み込み、しばらくすると元に戻るようになりました。現れる前には方眼がかすかにたわみます。戻るとき、捕まっていた弾がほどけます','🕳 穴は2種類：大きく浅い穴（弾の流れ全体をゆるく曲げる）と、小さく深い穴（近くの弾を鋭く曲げる）。深さ3から大きい穴も出て、深いところでは2つ同時に現れることもあります','🎻 宇宙ひも：第2段階から、ちぎれた輪がつぶれて暗黒の穴になります','🫧 偽の真空：泡の中に暗黒の穴が湧きます']],
@@ -1691,11 +1692,11 @@ function drawBackground(){
 function drawGrid(stop){
   for(const w of wells){
     const r=Math.sqrt(w.warp)*2.6,rg=ctx.createRadialGradient(w.x,w.y,0,w.x,w.y,r);
-    rg.addColorStop(0,'rgba(90,120,255,0.10)');rg.addColorStop(1,'rgba(90,120,255,0)');
+    rg.addColorStop(0,'rgba(90,120,255,0.14)');rg.addColorStop(1,'rgba(90,120,255,0)');
     ctx.fillStyle=rg;ctx.fillRect(w.x-r,w.y-r,r*2,r*2);
   }
   const GS=46;
-  ctx.strokeStyle='rgba(110,150,255,'+(0.13+0.13*stop)+')';ctx.lineWidth=1;ctx.beginPath();
+  ctx.strokeStyle='rgba(110,150,255,'+(0.19+0.17*stop)+')';ctx.lineWidth=1;ctx.beginPath();
   const x0=(W%GS)/2;
   for(let x=x0;x<=W+1;x+=GS){let f=true;for(let y=-24;y<=H+24;y+=16){warpPt(x,y);if(f){ctx.moveTo(WX,WY);f=false}else ctx.lineTo(WX,WY)}}
   for(let y=gridOff-GS;y<=H+GS;y+=GS){let f=true;for(let x=-24;x<=W+24;x+=16){warpPt(x,y);if(f){ctx.moveTo(WX,WY);f=false}else ctx.lineTo(WX,WY)}}
