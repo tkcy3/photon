@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.12';
+const VER='0.10.13';
 const CHANGES=[
+  ['0.10.13','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、もっと大きくはっきり響くようにしました']],
   ['0.10.12','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」が、スマホのスピーカーでも聞こえるようにしました（低すぎて聞こえていませんでした）']],
   ['0.10.11','2026-11-30',['🔊 暗黒物質の穴が沈み込むとき、低く「ズーン…」と響くようにしました（小さめの音で、続けては鳴りません）']],
   ['0.10.10','2026-11-30',['☄ 流れ星をさらに控えめに。速さを半分、出る回数を1/3、明るさを2/3にしました']],
@@ -620,9 +621,9 @@ const S={
   sink(wide){if(!ac)return;const n=ac.currentTime;if(n-lastSinkSnd<1.6)return;lastSinkSnd=n;   // 低くうなる音が、こもりながら沈んでいく
     // ノコギリ波2本(少しずらしてうねり)+1オクターブ下。低い音だけだとスマホのスピーカーでは聞こえないので、倍音の多い音をこもらせていく
     const t=S.now(),f0=wide?58:72,f1=wide?34:42,d=wide?3.0:2.3,lp=ac.createBiquadFilter(),g=ac.createGain();
-    lp.type='lowpass';lp.Q.value=2.5;lp.frequency.setValueAtTime(1100,t);lp.frequency.exponentialRampToValueAtTime(220,t+d*0.8);lp.connect(g);g.connect(sfxBus);
-    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(wide?0.11:0.09,t+0.12);g.gain.setTargetAtTime(0.0001,t+0.5,d/4);
-    [[1,'sawtooth',0.7],[1.006,'sawtooth',0.7],[0.5,'sine',0.6]].forEach(([r,ty,v])=>{
+    lp.type='lowpass';lp.Q.value=3;lp.frequency.setValueAtTime(1800,t);lp.frequency.exponentialRampToValueAtTime(350,t+d*0.8);lp.connect(g);g.connect(sfxBus);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(wide?0.24:0.2,t+0.12);g.gain.setTargetAtTime(0.0001,t+0.5,d/4);
+    [[1,'sawtooth',0.7],[1.006,'sawtooth',0.7],[0.5,'sine',0.3]].forEach(([r,ty,v])=>{
       const o=ac.createOscillator(),og=ac.createGain();o.type=ty;og.gain.value=v;
       o.frequency.setValueAtTime(f0*r,t);o.frequency.exponentialRampToValueAtTime(f1*r,t+d);o.connect(og);og.connect(lp);o.start(t);o.stop(t+d+0.3)})}
 };
