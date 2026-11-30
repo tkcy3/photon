@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.11.4';
+const VER='0.11.5';
 const CHANGES=[
+  ['0.11.5','2026-12-01',['🎧 重力源を倒したあとのつなぎを、DJのようにしました。倒しても小節の終わりまでボス戦の曲をそのまま鳴らし、そこから3小節かけてこもらせ・薄くしながら遠ざけます（太鼓は鳴りつづけます）。その上に鐘が降りてきて次の調へ移り、次の深さの1拍目で新しい曲の太鼓とベースに入れかわります']],
   ['0.11.4','2026-11-30',['🎨 アイコンを直しました。原子の「O」の線の太さや電子の大きさをタイトルのロゴと同じ比率にそろえ、天の川からゲームにはない星の点をなくしました']],
   ['0.11.3','2026-11-30',['🥁 重力源ごとのセッションを、曲に埋もれず聞こえる音に作り直しました。連星＝高く硬い「ピン・ポン」が左右で交互に、ブラックホール＝吸い込まれていく風「ヒュオッ」、ワームホール＝逆再生のシンバル「スーッ…パッ」、赤い点＝繭の中でもくっきり聞こえる鼓動 → ジェットのこぶの「プププッ」、偽の真空＝泡の「ポコッ」']],
   ['0.11.2','2026-11-30',['🥁 重力源を倒したあとのつなぎから、ブラシのスネアを外しました（小さなハイハットとベースでつなぎます）']],
@@ -739,11 +740,11 @@ const music={pads:null,cb:-9,wb:99,
     }
     if(!ac)return;
     const t=ac.currentTime+0.06-ago;
-    if(clr){this.after(s,t,k,fin);return}
+    if(clr){this.after(s,t,k,fin,bar);return}
     MX.lp=1;
     // 新しい深さの始まりは静かに、楽器が1つずつ戻ってくる。最後のボスのあとは、静寂 → 鐘の一音から
     const R=fin?[{rest:1},{one:1},{every:8,bass:0,vel:0.8,cap:0},{every:4,cap:0},{cap:1},{cap:2}]
-               :[{every:4,vel:0.8,cap:0,thr:1},{vel:0.9,cap:1,thr:1},{cap:2},{cap:2}];   // リズムは途切れずに続き、鐘と太鼓が戻ってくる
+               :[{vel:0.8,cap:1,thr:1},{vel:0.9,cap:1,thr:1},{cap:2},{cap:2}];   // 新しい曲は小節の頭から、太鼓とベースが入れ替わって始まる(DJのつなぎ)
     const r=this.wb<R.length?R[this.wb]:{};
     if(r.rest){if(s===0&&this.pads){padRelease(this.pads,t);this.pads=null}return}
     if(s===0){if(this.pads)padRelease(this.pads,t);this.pads=padA(curChord.p,t,r.one?2.6:(r.att||0.9));if(r.one)bell(curChord.p[0]+24,t,0.45,arpBus,4)}
@@ -763,9 +764,24 @@ const music={pads:null,cb:-9,wb:99,
     if(o.hh&&s%2===0)hat(t,o.hh*(s%4===2?1:0.6));
     if(o.bs&&(s===0||s===6||s===10))bass(ch.b,t,(s===0?1:0.65)*o.bs);
     },
-  after(s,t,k,fin){
+  // DJのつなぎ用: 出ていく曲(ボス戦の曲)だけを通す道。音量とこもり(ローパス)を少しずつ絞っていく
+  outBus(){if(!this.ob){const g=ac.createGain(),lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=8000;lp.Q.value=0.9;g.connect(lp);lp.connect(musicBus);this.ob={g,lp}}return this.ob},
+  out(fn){const mb=musicBus;musicBus=this.outBus().g;try{fn()}finally{musicBus=mb}},   // kick・hat・bass を、出ていく曲の道へ流す
+  // 出ていく曲: ボス戦の和音進行・リズムをそのまま続けながら、だんだん薄く、こもらせて遠ざける
+  outgo(s,t,ch,c){const ob=this.outBus(),x=(c*16+s)/48;
+    ob.lp.frequency.setTargetAtTime(8000*Math.pow(0.05,x),t,0.12);ob.g.gain.setTargetAtTime(1-x*0.45,t,0.2);
+    const ev=[2,4,8][c];
+    this.out(()=>{
+      if(s%ev===0&&(c<2||s<8))bell(ch.p[ARP[s]%ch.p.length]+(s>=8?24:12),t,(s%4===0?0.55:0.33),ob.g);
+      if(s===0||s===8)kick(t);
+      if(s%4===2&&(c<2||s<12))hat(t,[1,0.7,0.5][c]);
+      if(c===0&&s%2===1)hat(t,0.4);
+      if(c<2?(s===0||s===6||s===10):s===0)bass(ch.b,t,s===0?1:0.65);   // 3小節目の後半はベースを抜く(次の曲のベースと入れ替える)
+    })},
+  after(s,t,k,fin,bar){
     const c=this.cb;
-    if(c<0){if(!fin)this.thread(s,t,curChord,{sn:0.6,hh:0.55,bs:0.55});return}   // 倒した小節の残りも、細いリズムでつなぐ
+    if(c<0){if(!fin){const ch=curChord;   // 倒した小節の残り: ボス戦の曲をそのまま最後まで鳴らす(途中で切らない)
+      if(s%2===0)bell(ch.p[ARP[s]%ch.p.length]+(s>=8?24:12),t,(s%4===0?0.6:0.36),arpBus);if(s===0||s===8)kick(t);if(s%4===2)hat(t,1);if(s===6||s===10)bass(ch.b,t,0.65)}return}
     if(c>2)return;
     if(fin){
       const E=trC({p:[50,53,57,60,64],b:38},k);MX.lp=[0.3,0.1,0.035][c];   // 宇宙が冷えていく: 和音ごと沈み、こもる
@@ -774,13 +790,15 @@ const music={pads:null,cb:-9,wb:99,
       if(j>=0){const n=c*4+j;bell(N[j]+k,t,0.42-n*0.025,arpBus,2.2+n*0.3)}   // 鐘はまばらに、遅く、低く
       return;
     }
-    MX.lp=1;const k2=keyOf(loop+1);
-    if(c===0){const R1=trC({p:[53,57,60,64],b:41},k);if(s===0){if(this.pads)padRelease(this.pads,t);this.pads=padA(R1.p,t,0.8)}
-      const j=[2,5,8,11,14].indexOf(s);if(j>=0)bell([84,81,77,76,72][j]+k,t,0.34-j*0.03,arpBus,2.6);this.thread(s,t,R1,{sn:0.6,hh:0.55,bs:0.55})}
-    else if(c===1){const R2=trC({p:[50,57,60,65],b:38},k);if(s===0){if(this.pads)padRelease(this.pads,t);this.pads=padA(R2.p,t,1.0)}
-      const j=[0,5,10].indexOf(s);if(j>=0)bell([74,69,65][j]+k,t,0.26,arpBus,3);this.thread(s,t,R2,{sn:0.5,hh:0.45,bs:0.5})}
-    else{const D=trC({p:[48,53,55,58,62],b:36},k2);if(s===0){if(this.pads)padRelease(this.pads,t);this.pads=padA(D.p,t,1.0)}   // 次の調の入口の和音
-      const j=[0,3,6,9,12].indexOf(s);if(j>=0)bell([70,67,65,62,60][j]+k2,t,0.24-j*0.02,arpBus,2.6);this.thread(s,t,D,{sn:0.45,hh:0.45,bs:0.5,fill:1})}
+    // ふつうのボスのあと: DJのように、出ていく曲を遠ざけながら、入ってくる曲の鐘を重ね、3小節目で次の調へ。ベースは次の小節の頭で入れ替わる
+    MX.lp=1;const k2=keyOf(loop+1),inb=sesBus||arpBus;
+    if(c<2){const ch=trC(PROG_B[bar%4],k);if(s===0){curChord=ch;if(this.pads)padRelease(this.pads,t);this.pads=padA(ch.p,t,0.9)}
+      this.outgo(s,t,ch,c);
+      const hi=ch.p.slice().sort((a,b)=>b-a);   // 入ってくる鐘: いまの和音の音で、上からゆっくり降りてくる(はっきり聞こえる道で)
+      const S=c===0?[2,5,8,11,14]:[0,5,10],j=S.indexOf(s);if(j>=0)bell(hi[(c*2+j)%hi.length]+(c===0?24:12),t,0.3-j*0.03,inb,2.6)}
+    else{const D=trC({p:[48,53,55,58,62],b:36},k2);if(s===0){curChord=D;if(this.pads)padRelease(this.pads,t);this.pads=padA(D.p,t,1.0)}   // 次の調の入口の和音
+      this.outgo(s,t,D,2);
+      const j=[0,3,6,9,12].indexOf(s);if(j>=0)bell([70,67,65,62,60][j]+k2,t,0.28-j*0.02,inb,2.6)}
   },
   session(b,s,t){sessStep(b.kind==='lrd'?'lrd'+b.ph:b.kind,s,t,curChord.p,b.st||1,1/SPS)}
 };
