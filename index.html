@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.21';
+const VER='0.10.22';
 const CHANGES=[
+  ['0.10.22','2026-11-30',['⚠ 重力源の名前は、姿が見えはじめてから表示し、降りてきて止まるまで出したままにしました（これまでは登場の少し前に出て、現れたころには消えていました）']],
   ['0.10.21','2026-11-30',['🔊 小さく深い穴は低く鋭く鳴ってぐっと沈む凶暴な音に、大きく浅い穴はおだやかな音にしました']],
   ['0.10.20','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、重力源が現れるときの鐘を小さくしたような音に変えました']],
   ['0.10.19','2026-11-30',['🔊 BGMは沈めず元のままに。そのぶん暗黒物質の穴の「ズーン…」をさらに大きく、響きを強くしました']],
@@ -1469,10 +1470,10 @@ function onBar(){
     else if(phaseBars<=WAVE_BARS){spawnWave(phaseBars);if(phaseBars%(loop<2?5:3)===2&&masses.length<(loop<2?1:loop<8?2:3)){spawnMass();if(loop>=4&&grand()<0.3&&masses.length<3)spawnMass()}}
     else if(enemies.length===0||phaseBars>WAVE_BARS+3){
       dirPhase='warn';phaseBars=0;nextBoss=BOSS_ORDER[loop%BOSS_ORDER.length];
-      const inf=BOSS_INFO[nextBoss];setBanner('重力異常 — '+inf.name,inf.sub);S.wave();
+      S.wave();   // 予告は音だけ
     }
   }else if(dirPhase==='warn'){
-    if(phaseBars>=2){boss=makeBoss(nextBoss);dirPhase='boss';phaseBars=0;S.boss();markFound(nextBoss);rcMark('b');G.bossT=worldT;G.bossHit=0;tip('boss')}
+    if(phaseBars>=2){boss=makeBoss(nextBoss);dirPhase='boss';phaseBars=0;S.boss();{const inf=BOSS_INFO[nextBoss];setBanner('重力異常 — '+inf.name,inf.sub);banner.hold=1}markFound(nextBoss);rcMark('b');G.bossT=worldT;G.bossHit=0;tip('boss')}
   }else if(dirPhase==='clear'){
     if(phaseBars>=3){boss=null;loop++;achDepth();rcMark('d');dirPhase='waves';phaseBars=-1;
       if(loop%BOSS_ORDER.length===0){setBanner('ビッグバン',(loop/BOSS_ORDER.length+1)+'周目の宇宙は、弾がいっそう速い');flash=1.2;if(ac)gong(S.now())}
@@ -1530,7 +1531,7 @@ window.addEventListener('keyup',e=>{keys[e.key]=false});
 let LP=1;
 function update(dt){
   realT+=dt;
-  if(banner){banner.t+=dt;if(banner.t>4.2)banner=null}
+  if(banner){if(!(banner.hold&&banner.t>=1.2&&boss&&boss.enter))banner.t+=dt;if(banner.t>4.2)banner=null}
   flash=Math.max(0,flash-dt*1.6);
   if(state!=='play'){
     if(state==='title')titleUpdate(dt);
