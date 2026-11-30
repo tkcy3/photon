@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#040616">
 <title>PHOTON</title>
 <link rel="manifest" href="manifest.json?v=3">
-<link rel="icon" href="favicon-v3.png">
-<link rel="apple-touch-icon" href="apple-touch-icon-v3.png">
+<link rel="icon" href="favicon-v4.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-v4.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@300;500;800&display=swap" rel="stylesheet">
@@ -157,7 +157,7 @@ body.onReplay #menuB,body.onReplay #tip{display:none}
 </div>
 <div id="instOv" class="hidden">
   <div class="instBox">
-    <img src="icon-192-v3.png" alt="">
+    <img src="icon-192-v4.png" alt="">
     <h1>PHOTON</h1>
     <p class="instLead">ホーム画面にアイコンを追加して<br>アプリとして遊びましょう</p>
     <ul class="instFx"><li><span>📱</span>全画面で遊べます</li><li><span>⚡</span>アイコンをタップするだけで、すぐ起動</li><li><span>📶</span>電波がないところでも遊べます</li></ul>
@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.11.3';
+const VER='0.11.4';
 const CHANGES=[
+  ['0.11.4','2026-11-30',['🎨 アイコンを直しました。原子の「O」の線の太さや電子の大きさをタイトルのロゴと同じ比率にそろえ、天の川からゲームにはない星の点をなくしました']],
   ['0.11.3','2026-11-30',['🥁 重力源ごとのセッションを、曲に埋もれず聞こえる音に作り直しました。連星＝高く硬い「ピン・ポン」が左右で交互に、ブラックホール＝吸い込まれていく風「ヒュオッ」、ワームホール＝逆再生のシンバル「スーッ…パッ」、赤い点＝繭の中でもくっきり聞こえる鼓動 → ジェットのこぶの「プププッ」、偽の真空＝泡の「ポコッ」']],
   ['0.11.2','2026-11-30',['🥁 重力源を倒したあとのつなぎから、ブラシのスネアを外しました（小さなハイハットとベースでつなぎます）']],
   ['0.11.1','2026-11-30',['🥁 重力源を倒したあとも曲が途切れないように、ブラシのスネア・小さなハイハット・ベースを細く残してつなぐようにしました。次の調へ入る直前にスネアが小さく転がり、新しい深さはリズムが続いたまま始まります','🕳 ブラックホールの鼓動を、太鼓と聞き分けられる「ドクン」という音にして、太鼓の合間で鳴るようにしました（赤い点の繭の中の鼓動も同じ音をこもらせたもの）']],
