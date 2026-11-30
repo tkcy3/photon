@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.11.5';
+const VER='0.12.0';
 const CHANGES=[
+  ['0.12.0','2026-12-01',['🎵 深さごとの曲の調を「5度下」へ移すようにしました。ボス戦の調が次の深さの調の平行調になり、ひと続きの曲としてつながります。深さが進んでも曲が低くこもらなくなりました','🎵 重力源を倒したあとのつなぎを静かにし（和音とのばしたベースと鐘ひとつ）、次の深さの曲はていねいに始まるようにしました（鐘 → ベース → 太鼓 → ハイハットと1小節ずつ）。曲は4小節のまとまりの頭から始まります','🔇 和音が切りかわる直前に一瞬音が消えることがあったのを直しました','🥁 重力源ごとのセッションを、攻撃を撃ったその瞬間に鳴るようにしました。マグネター＝裏拍の電気の弾、連星＝2つの星が交互に撃つ（撃った星の側から「ピン」「ポン」）、ブラックホール＝光の輪とジェット、ワームホール＝先に出た弾が戻ってくる瞬間に逆再生の音が切れる、赤い点＝ガスを吐き出すたびに繭が脈打つ「ドクン」→ ジェットのこぶ、偽の真空＝粒子が対で生まれる瞬間に「ポコッ」']],
   ['0.11.5','2026-12-01',['🎧 重力源を倒したあとのつなぎを、DJのようにしました。倒しても小節の終わりまでボス戦の曲をそのまま鳴らし、そこから3小節かけてこもらせ・薄くしながら遠ざけます（太鼓は鳴りつづけます）。その上に鐘が降りてきて次の調へ移り、次の深さの1拍目で新しい曲の太鼓とベースに入れかわります']],
   ['0.11.4','2026-11-30',['🎨 アイコンを直しました。原子の「O」の線の太さや電子の大きさをタイトルのロゴと同じ比率にそろえ、天の川からゲームにはない星の点をなくしました']],
   ['0.11.3','2026-11-30',['🥁 重力源ごとのセッションを、曲に埋もれず聞こえる音に作り直しました。連星＝高く硬い「ピン・ポン」が左右で交互に、ブラックホール＝吸い込まれていく風「ヒュオッ」、ワームホール＝逆再生のシンバル「スーッ…パッ」、赤い点＝繭の中でもくっきり聞こえる鼓動 → ジェットのこぶの「プププッ」、偽の真空＝泡の「ポコッ」']],
@@ -650,7 +651,9 @@ let curChord=PROG_N[0];
 const ARP=[0,2,1,3,2,4,3,1,0,3,2,4,1,3,2,0];
 /* 調: 深さが増すほど下がっていく(ファ→ミ→レ→ド→シ♭→ラ→ソ→ファ)。「時空の深み」へ沈んでいく
    転調は、ボスを倒したあとの静かな時間に入れる。最後のボスで宇宙が終わり(終焉→静寂)、新しい宇宙ははじめの高さから */
-const KEYS=[0,-1,-3,-5,-7,-8,-10,-12],MX={lp:1};
+// 調は深さごとに「5度下(下属調)」へ移る。ボス戦の調(短調)が、次の深さの調のちょうど平行調になるので、つなぎが自然になる
+// 高さが偏らないよう、半音−6〜+5の範囲に折りたたむ(ハ→ヘ→変ロ→変ホ→変イ→変ニ→変ト→ロ)
+const KEYS=[0,5,-2,3,-4,1,-6,-1],MX={lp:1};
 function keyOf(l){return KEYS[((l%8)+8)%8]}
 function trC(c,k){const b=c.b+k;return{p:c.p.map(m=>m+k),b:b<33?b+12:b}}
 function padA(notes,t,att,sink,dur){   // 立ち上がりの長さを選べる和音。sink=[始めの音程,終わりの音程](セント)で、鳴りながら沈む
@@ -658,7 +661,7 @@ function padA(notes,t,att,sink,dur){   // 立ち上がりの長さを選べる�
   for(const m of notes)for(const det of [-8,8]){
     const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=mtof(m);
     if(sink){o.detune.setValueAtTime(det+sink[0],t);o.detune.linearRampToValueAtTime(det+sink[1],t+dur)}else o.detune.value=det;
-    const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.03,t+att);
+    const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.setTargetAtTime(0.03,t,att/3);   // 直線の立ち上がりは、途中で次の小節の和音に切りかえると(取り消しで)一瞬音が消えるので、setTarget で立ち上げる
     o.connect(g);g.connect(padLP);o.start(t);v.push({o,g});
   }
   return v;
@@ -716,19 +719,29 @@ const SES={
   bloop(m,t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(mtof(m),t);o.frequency.exponentialRampToValueAtTime(mtof(m+12),t+0.07);
     o.connect(g);g.connect(musicBus);env(g,t,v,0.004,0.16);o.start(t);o.stop(t+0.22)}
 };
-function sessStep(id,s,t,p,st,ST){
-  if(id==='pulsar'){if(s%2===0)tick(t)}                                                     // 灯台の光の「チッチッ」
-  else if(id==='magnetar'){if(s%4===2)SES.blip(t,1900,520,0.05)}                             // 磁気圏の電波: 短く滑り落ちる
-  else if(id==='binary'){const f=st>=3;if(f||s%2===0){const L=(f?s:s>>1)%2;SES.star(p[L?2:0]+36,t,L?0.8:-0.8,0.11)}}   // 2つの星が左右で交互に「ピン・ポン」。近づくと速く
-  else if(id==='hole'){if(s%8===4)SES.fall(t,0.32,ST*4)}                                     // 吸い込まれていく「ヒュオッ」
-  else if(id==='worm'){if(s%8===4)SES.revn(t,ST*4,0.13)}                                     // 逆再生のシンバル: 次の拍へ吸い込まれる(時間のずれ)
-  else if(id==='string'){if(s%4===0)SES.pluck(mtof(p[0]+12)*[1,1.5,2,1.5][s>>2],t,0.5)}      // 弦をはじく低い繰り返し
-  else if(id==='lrd1'){if(s%16===4||s%16===6||s%16===12||s%16===14)SES.beat(t,s%8===4?1:0.6)}   // 繭の中の鼓動「ドクン、ドクン」
-  else if(id==='lrd2'){if(s%4===0)SES.knots(p[0]+36,t,0.07)}                               // ジェットのこぶを撃つ拍に「プププッ」
-  else if(id==='vacuum'){if(s%2===0)SES.bubble(p[(s>>1)%p.length]+36,t,s%4===0?0.09:0.05)}    // 泡の「ポコッ」
+/* 重力源のセッション: 攻撃を撃ったその瞬間に、その重力源らしい音を鳴らす(音ハメ)。鳴る拍は重力源ごとにちがう
+   マグネター=裏拍(電気を帯びた弾)、連星=8分で左右交互(撃った星の側から)、ブラックホール=1拍目と3拍目の重い2つ(光の輪とジェット)、
+   ワームホール=逆再生の音が、先に出た弾があとから戻ってくる瞬間(2拍目の裏)にちょうど切れる、赤い点=繭が脈打つ鼓動(ガスの殻) → ジェットのこぶ3連、偽の真空=泡の中で粒子が対で生まれる瞬間 */
+function sesHit(id,a,v){
+  if(!ac||!music.tNow)return;const t=music.tNow,p=curChord.p;
+  if(id==='mag')SES.blip(t,1900,520,0.06);
+  else if(id==='star')SES.star(p[a?2:0]+36,t,v||0,0.11);
+  else if(id==='fall')SES.fall(t,0.32,4/SPS);
+  else if(id==='beat')SES.beat(t,a||1);
+  else if(id==='rev')SES.revn(t,4/SPS,0.13);
+  else if(id==='knots')SES.knots(p[0]+36,t,0.07);
+  else if(id==='bubble')SES.bubble(p[(a||0)%p.length]+36,t,0.08);
 }
-const music={pads:null,cb:-9,wb:99,
-  reset(){if(this.pads&&ac)padRelease(this.pads,ac.currentTime);this.pads=null;this.cb=-9;this.wb=99;MX.lp=1},
+/* ステージ間のつなぎ(ふつうのボスのあと): 4小節で、ボス戦の調から次の深さの調へ、ひと続きの曲として移る
+   ボス戦の主和音(Dm9) → 半音か全音下へすべり落ちて新しい調の ii(同じ形の和音) → V(sus) → I → 次の深さの曲は IV(Fmaj7)から始まる
+   和音の進み方は、場面(ボス戦・つなぎ・次の深さ)の頭からそろえる(4小節のまとまりが途中から始まらないように) */
+const BRIDGE={
+  ii:{p:[50,53,57,60,64],b:38},          // 新しい調の ii9(ボス戦の主和音と同じ形。調の差だけ下にすべる)
+  V:{p:[50,53,55,60,62],b:43},           // 新しい調の V7sus4
+  I:{p:[52,55,60,62,67],b:36}            // 新しい調の I(add9)
+};
+const music={pads:null,cb:-9,wb:99,sec:'',ph0:0,
+  reset(){if(this.pads&&ac)padRelease(this.pads,ac.currentTime);this.pads=null;this.cb=-9;this.wb=99;this.sec='';this.ph0=0;MX.lp=1},
   step(i,ago){
     const s=i%16,bar=Math.floor(i/16);
     const bossOn=!!(boss&&!boss.dead)||dirPhase==='warn';
@@ -736,22 +749,28 @@ const music={pads:null,cb:-9,wb:99,
     if(s===0){
       this.cb=clr?phaseBars:-9;                                   // 倒したあとの何小節目か(0〜2)
       this.wb=dirPhase==='waves'?phaseBars+1:99;                   // 新しい深さに入って何小節目か
-      if(!clr){const prog=bossOn?PROG_B:PROG_N;curChord=trC(prog[bar%4],k);if(vacIn())curChord={p:curChord.p.map(m=>m+6),b:curChord.b+6}}
+      const sec=clr?'clear':bossOn?'boss':(dirPhase==='waves'&&phaseBars<0)?'gap':'waves';
+      if(sec!==this.sec){this.sec=sec;this.ph0=bar}                // 場面の頭から和音進行を数える
+      const ci=((bar-this.ph0)%4+4)%4;
+      if(!clr){
+        if(sec==='gap'&&!fin)curChord=trC(BRIDGE.I,k);           // つなぎの4小節目(と、はじめの1小節): 新しい調の I に着地
+        else{const prog=bossOn?PROG_B:PROG_N;curChord=trC(prog[ci],k)}
+        if(vacIn())curChord={p:curChord.p.map(m=>m+6),b:curChord.b+6}}
     }
     if(!ac)return;
-    const t=ac.currentTime+0.06-ago;
+    const t=ac.currentTime+0.06-ago;this.tNow=t;   // このコマの音の時刻(重力源の攻撃に合わせて鳴らす音 sesHit が使う)
     if(clr){this.after(s,t,k,fin,bar);return}
     MX.lp=1;
     // 新しい深さの始まりは静かに、楽器が1つずつ戻ってくる。最後のボスのあとは、静寂 → 鐘の一音から
     const R=fin?[{rest:1},{one:1},{every:8,bass:0,vel:0.8,cap:0},{every:4,cap:0},{cap:1},{cap:2}]
-               :[{vel:0.8,cap:1,thr:1},{vel:0.9,cap:1,thr:1},{cap:2},{cap:2}];   // 新しい曲は小節の頭から、太鼓とベースが入れ替わって始まる(DJのつなぎ)
+               :[{one:1,lb:1},{every:4,vel:0.6,lb:1,fix:0},{every:2,vel:0.75,fix:0},{fix:1},{cap:2}];   // 次の曲はていねいに始める: 和音と鐘ひとつ → 鐘がまばらに → 鐘が並ぶ・ベース → 太鼓 → ハイハット
     const r=this.wb<R.length?R[this.wb]:{};
     if(r.rest){if(s===0&&this.pads){padRelease(this.pads,t);this.pads=null}return}
     if(s===0){if(this.pads)padRelease(this.pads,t);this.pads=padA(curChord.p,t,r.one?2.6:(r.att||0.9));if(r.one)bell(curChord.p[0]+24,t,0.45,arpBus,4)}
-    if(r.one)return;
-    const inten=Math.min(r.cap===undefined?3:r.cap,bossOn?3:(enemies.length>0?(loop>=1?2:1):0)),ev=r.every||2;
+    if(r.one){if(r.lb&&s===0)bassL(curChord.b,t,0.55,2.4);return}
+    const inten=r.fix!==undefined?r.fix:Math.min(r.cap===undefined?3:r.cap,bossOn?3:(enemies.length>0?(loop>=1?2:1):0)),ev=r.every||2;
     if(bossOn||s%ev===0){const tones=curChord.p;bell(tones[ARP[s]%tones.length]+(s>=8?24:12),t,(s%4===0?0.6:0.36)*(r.vel||1),arpBus)}
-    if(r.bass!==0&&(s===0||s===6||s===10))bass(curChord.b,t,s===0?1:0.65);
+    if(r.lb){if(s===0)bassL(curChord.b,t,0.6,2.4)}else if(r.bass!==0&&(s===0||s===6||s===10))bass(curChord.b,t,s===0?1:0.65);
     if(inten>=1&&(s===0||s===8))kick(t);
     if(inten>=2&&s%4===2)hat(t,1);
     if(inten>=3&&s%2===1)hat(t,0.45);
@@ -768,20 +787,18 @@ const music={pads:null,cb:-9,wb:99,
   outBus(){if(!this.ob){const g=ac.createGain(),lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=8000;lp.Q.value=0.9;g.connect(lp);lp.connect(musicBus);this.ob={g,lp}}return this.ob},
   out(fn){const mb=musicBus;musicBus=this.outBus().g;try{fn()}finally{musicBus=mb}},   // kick・hat・bass を、出ていく曲の道へ流す
   // 出ていく曲: ボス戦の和音進行・リズムをそのまま続けながら、だんだん薄く、こもらせて遠ざける
-  outgo(s,t,ch,c){const ob=this.outBus(),x=(c*16+s)/48;
-    ob.lp.frequency.setTargetAtTime(8000*Math.pow(0.05,x),t,0.12);ob.g.gain.setTargetAtTime(1-x*0.45,t,0.2);
-    const ev=[2,4,8][c];
+  // 出ていく曲(ボス戦のリズム)は、倒したあとの1小節でこもらせながら消していく。2小節目からは和音と鐘とベースだけの静かな時間
+  outgo(s,t,ch){const ob=this.outBus(),x=s/16;
+    ob.lp.frequency.setTargetAtTime(8000*Math.pow(0.15,x),t,0.12);ob.g.gain.setTargetAtTime(1-x*0.75,t,0.2);
     this.out(()=>{
-      if(s%ev===0&&(c<2||s<8))bell(ch.p[ARP[s]%ch.p.length]+(s>=8?24:12),t,(s%4===0?0.55:0.33),ob.g);
-      if(s===0||s===8)kick(t);
-      if(s%4===2&&(c<2||s<12))hat(t,[1,0.7,0.5][c]);
-      if(c===0&&s%2===1)hat(t,0.4);
-      if(c<2?(s===0||s===6||s===10):s===0)bass(ch.b,t,s===0?1:0.65);   // 3小節目の後半はベースを抜く(次の曲のベースと入れ替える)
+      if(s%4===0&&s<12)bell(ch.p[ARP[s]%ch.p.length]+(s>=8?24:12),t,(s%8===0?0.5:0.3),ob.g);
+      if(s===0)kick(t);
+      if(s%4===2&&s<12)hat(t,0.6-x*0.4);
+      if(s===0||s===8)bass(ch.b,t,s===0?0.9:0.55);
     })},
   after(s,t,k,fin,bar){
     const c=this.cb;
-    if(c<0){if(!fin){const ch=curChord;   // 倒した小節の残り: ボス戦の曲をそのまま最後まで鳴らす(途中で切らない)
-      if(s%2===0)bell(ch.p[ARP[s]%ch.p.length]+(s>=8?24:12),t,(s%4===0?0.6:0.36),arpBus);if(s===0||s===8)kick(t);if(s%4===2)hat(t,1);if(s===6||s===10)bass(ch.b,t,0.65)}return}
+    if(c<0)return;   // 倒した小節の残りは、ボス戦の和音がそのまま響いて消えていくだけ
     if(c>2)return;
     if(fin){
       const E=trC({p:[50,53,57,60,64],b:38},k);MX.lp=[0.3,0.1,0.035][c];   // 宇宙が冷えていく: 和音ごと沈み、こもる
@@ -791,16 +808,14 @@ const music={pads:null,cb:-9,wb:99,
       return;
     }
     // ふつうのボスのあと: DJのように、出ていく曲を遠ざけながら、入ってくる曲の鐘を重ね、3小節目で次の調へ。ベースは次の小節の頭で入れ替わる
+    // ボス戦の主和音 → 新しい調の ii(すべり落ちる) → V(sus)。次の小節(I)から新しい曲。出ていく曲は和音に合わせたまま、こもらせて遠ざける
     MX.lp=1;const k2=keyOf(loop+1),inb=sesBus||arpBus;
-    if(c<2){const ch=trC(PROG_B[bar%4],k);if(s===0){curChord=ch;if(this.pads)padRelease(this.pads,t);this.pads=padA(ch.p,t,0.9)}
-      this.outgo(s,t,ch,c);
-      const hi=ch.p.slice().sort((a,b)=>b-a);   // 入ってくる鐘: いまの和音の音で、上からゆっくり降りてくる(はっきり聞こえる道で)
-      const S=c===0?[2,5,8,11,14]:[0,5,10],j=S.indexOf(s);if(j>=0)bell(hi[(c*2+j)%hi.length]+(c===0?24:12),t,0.3-j*0.03,inb,2.6)}
-    else{const D=trC({p:[48,53,55,58,62],b:36},k2);if(s===0){curChord=D;if(this.pads)padRelease(this.pads,t);this.pads=padA(D.p,t,1.0)}   // 次の調の入口の和音
-      this.outgo(s,t,D,2);
-      const j=[0,3,6,9,12].indexOf(s);if(j>=0)bell([70,67,65,62,60][j]+k2,t,0.28-j*0.02,inb,2.6)}
+    const ch=c===0?trC(PROG_B[0],k):c===1?trC(BRIDGE.ii,k2):trC(BRIDGE.V,k2);
+    if(s===0){curChord=ch;if(this.pads)padRelease(this.pads,t);this.pads=padA(ch.p,t,c===0?0.6:0.9)}
+    // つなぎは、和音とのばしたベースと、小節の頭の鐘ひとつだけ(にぎやかにしない)
+    if(s===0){bassL(ch.b,t,[0.7,0.6,0.5][c],2.4);const top=Math.max(...ch.p);bell(top+12,t,[0.3,0.26,0.22][c],inb,3)}
   },
-  session(b,s,t){sessStep(b.kind==='lrd'?'lrd'+b.ph:b.kind,s,t,curChord.p,b.st||1,1/SPS)}
+  session(b,s,t){if(b.kind==='pulsar'&&s%2===0)tick(t)}   // パルサーの「チッチッ」は光の筋を撃つ拍(2拍ごと)。ほかの重力源は攻撃のその場で sesHit を鳴らす
 };
 
 
@@ -1044,7 +1059,7 @@ function bossUpd(b,dt){
   if(b.enter){b.y+=(b.ty-b.y)*(1-Math.exp(-1.6*dt));if(b.t>2.6&&Math.abs(b.y-b.ty)<3)b.enter=false}
   if(!b.enter){b.sw=(b.sw||0)+dt;const k=Math.min(1,b.sw/4),ease=k*k*(3-2*k);b.x=W/2+Math.sin(b.sw*0.35)*W*0.12*ease}
   if(b.kind==='pulsar')b.rot+=b.rotV*dt;
-  if(b.kind==='binary'){b.orb+=1.7*dt;for(let k=0;k<2;k++){const a=b.orb+k*Math.PI;b.sep=(b.sep||48)+((b.sepT||48)-(b.sep||48))*(1-Math.exp(-0.5*dt));b.s[k].x=b.x+Math.cos(a)*b.sep;b.s[k].y=b.y+Math.sin(a)*b.sep}}
+  if(b.kind==='binary'){b.orb+=1.7*dt;for(let k=0;k<2;k++){b.s[k].fl=Math.max(0,(b.s[k].fl||0)-dt*5);const a=b.orb+k*Math.PI;b.sep=(b.sep||48)+((b.sepT||48)-(b.sep||48))*(1-Math.exp(-0.5*dt));b.s[k].x=b.x+Math.cos(a)*b.sep;b.s[k].y=b.y+Math.sin(a)*b.sep}}
   if(b.kind==='hole')for(const d of b.disk)d.a+=dt*(2.6*Math.pow(30/d.r,1.5));
   if(NB_K[b.kind])NB_K[b.kind].upd(b,dt);
   if(NB_SIGU[b.kind])NB_SIGU[b.kind](b,dt);
@@ -1063,8 +1078,9 @@ function bossStep(b,s){
     if(p2&&s%16===12)ring(b.x,b.y,loop===0?10:16,70*sm(),0,b.rot,26);
     if(p2&&s%32===0)b.rotV*=-1;
   }else if(b.kind==='binary'){
-    if(s%2===0)for(let k=0;k<2;k++){const st=b.s[k],a=b.orb*1.3+k*Math.PI+(s/2)*0.45*(p2?-1:1);
-      fire(st.x,st.y,a,150*sm(),0);if(p2)fire(st.x,st.y,a+Math.PI,150*sm(),0)}
+    if(s%2===0){const k=(s>>1)%2,st=b.s[k],a=b.orb*1.3+k*Math.PI+(s/2)*0.45*(p2?-1:1);   // 2つの星が交互に撃つ(撃った星の側で音が鳴る)
+      sesHit('star',k,clamp((st.x-W/2)/(W/2),-1,1)*0.8);st.fl=1;
+      for(const d of[0,0.22]){fire(st.x,st.y,a+d,150*sm(),0);if(p2)fire(st.x,st.y,a+d+Math.PI,150*sm(),0)}}
     if(s%16===0){gwaves.push({x:b.x,y:b.y,r:0,amp:10,rot:b.orb});S.wave()}
     if(s%16===8)fan(b.x,b.y,3+loop,0.2,130*sm(),2);
   }else if(b.kind==='hole'){
@@ -1072,9 +1088,9 @@ function bossStep(b,s){
       const a=rnd(0,TAU),R=80,vc=88;
       if(bullets.length<MAXB)bullets.push({x:b.x+Math.cos(a)*R,y:b.y+Math.sin(a)*R,vx:-Math.sin(a)*vc+Math.cos(a)*48,vy:Math.cos(a)*vc+Math.sin(a)*48,s:0,g:false,life:0,L:1});
     }
-    if(s%16===8){const ja=Math.PI/2+(p2?Math.sin(b.t*0.7)*0.6:0);
+    if(s%16===8){sesHit('beat',0.9);const ja=Math.PI/2+(p2?Math.sin(b.t*0.7)*0.6:0);
       for(let i=0;i<6;i++)fire(b.x+Math.cos(ja)*50,b.y+Math.sin(ja)*50,ja+rnd(-0.08,0.08),(200+i*24)*sm(),i%3===0?2:1)}
-    if(s%16===0)ring(b.x,b.y,14+loop*2,168*sm(),1,b.t,60);
+    if(s%16===0){sesHit('fall');ring(b.x,b.y,14+loop*2,168*sm(),1,b.t,60)}
   }
 }
 function bossHitTest(b,x,y){
@@ -1140,7 +1156,7 @@ NB_K.magnetar={
   upd(b,dt){b.fr+=dt*0.45*b.fdir;b.quake=Math.max(0,b.quake-dt*1.5)},
   step(b,s,p2){
     // 電気を帯びた弾: 磁場の中でくるりと曲がる(向きは電荷の符号で反対)
-    if(s%(loop<2?4:2)===0){const n=p2?3:2;for(let k=0;k<n;k++){const a=b.fr*2+k*TAU/n+(s/2)*0.21;
+    if(loop<2?s%4===2:s%2===0){if(s%4===2)sesHit('mag');const n=p2?3:2;for(let k=0;k<n;k++){const a=b.fr*2+k*TAU/n+(s/2)*0.21;   // 裏拍で撃つ(音もその瞬間に)
       fireP(b.x+Math.cos(a)*20,b.y+Math.sin(a)*20,a,(100+loop*4)*sm(),0,{q:(k%2?1:-1)*(p2?1.25:1)})}}
     // 高速電波バースト: 一度に放たれても、高い周波数(青)ほど先に、低い周波数(赤)ほど遅れて届く
     if(s%32===16){const fcs=[NB-1,17,9,0],sp=[150,129,110,93],n=loop<2?11:18+Math.min(8+LAPN(),loop),off=rnd(0,TAU);
@@ -1201,6 +1217,7 @@ NB_K.worm={
       for(let i=0;i<n;i++){const a=base+(i-(n-1)/2)*0.16;fireP(out.x+Math.cos(a)*(b.r+2),out.y+Math.sin(a)*(b.r+2),a,v,1,{wc:0.4,hl:1});b.tw.push({at:s+6,mi:ii,a,v})}
       S2.canon()}
     if(s%4===2){const m=b.m[(s>>2)%2],a=rnd(0,TAU);fireP(m.x+Math.cos(a)*(b.r+2),m.y+Math.sin(a)*(b.r+2),a,70*sm(),0,{wc:0.4})}
+    if(s%16===2)sesHit('rev');   // 逆再生の音が、先に出ていった弾が入口へ戻ってくる瞬間(6コマ目)にちょうど切れる
     if(p2&&s%16===8)for(const m of b.m)ring(m.x,m.y,10+Math.min(8+LAPN(),loop),85*sm(),0,s*0.1,b.r+3);
   },
   proj(b,o,type,ox,oy,ld){
@@ -1310,11 +1327,13 @@ NB_K.lrd={
     if(b.ph===1&&!b.enter&&b.hp<b.max*0.5){b.ph=2;b.r=28;b.jb=(player&&player.x<b.x?2.2:0.95);b.jt=0;b.pulse=1;flash=0.9;spark(b.x,b.y,140,[255,120,90],260);ringFx(b.x,b.y,W*0.7,[255,140,110],1.4);S2.shed();
       // 段階は攻撃の変化で見せる(文字は出さない)
       for(const o of bullets)if(o.gas){const dx=o.x-b.x,dy=o.y-b.y,r=Math.hypot(dx,dy)+0.01;o.vx=dx/r*150*sm();o.vy=dy/r*150*sm();delete o.fc;o.gas=0}}   // 残ったガスはクエーサーの風で吹き飛ばされる
+    b.hb=Math.max(0,(b.hb||0)-dt*3.5);
     b.jt+=dt;b.ja=b.jb+0.5*Math.sin(b.jt*0.32);   // ジェットはくるくる回らない(パルサーとちがう)。軸がゆっくり首を振るだけ(歳差運動)
     for(const d of b.disk)d.a+=dt*(2.4*Math.pow(24/d.r,1.5));
   },
   step(b,s,p2){
     if(b.ph===1){   // 重いガスの殻が、ゆっくり広がる
+      if(s%8===0){sesHit('beat',s%16===0?1:0.8);b.hb=1}else if(s%8===2)sesHit('beat',0.5);   // 繭が脈打つ「ドクン」: ガスの殻を吐き出す瞬間に
       if(s%16===0){const n=10+Math.min(6+LAPN(),loop),off=s*0.07;for(let i=0;i<n;i++){const a=off+i*TAU/n;fireP(b.x+Math.cos(a)*48,b.y+Math.sin(a)*48,a,52*sm(),2,{fc:0,gas:1})}}   // 赤く暗いガスのかたまり
       if(s%16===8){const n=10+Math.min(6+LAPN(),loop),off=s*0.07+0.3;for(let i=0;i<n;i++){const a=off+i*TAU/n;fireP(b.x+Math.cos(a)*48,b.y+Math.sin(a)*48,a,72*sm(),2,{fc:0,gas:1})}}   // 速さのちがう2枚目の殻(重なって、すき間が動く)
       if(s%2===0){b.sa+=0.21;for(let k=0;k<(loop<2?1:2);k++){const a=b.sa+k*Math.PI;fireP(b.x+Math.cos(a)*50,b.y+Math.sin(a)*50,a,(80+loop*3)*sm(),0,{fc:2})}}   // 繭から漏れる赤外線の熱: ゆっくり回る渦の腕
@@ -1322,6 +1341,7 @@ NB_K.lrd={
       if(s%16===12){const n=2+Math.min(2,loop>>1);for(let k=0;k<n;k++)fireP(b.x+rnd(-60,60),b.y+52,Math.PI/2+rnd(-0.35,0.35),rnd(105,130)*sm(),2,{fc:0,gas:1})}   // 重いガスが繭の下からこぼれ落ちる(下まで届く)
       if(s%4===2){const a=rnd(0,TAU);fire(b.x+Math.cos(a)*46,b.y+Math.sin(a)*46,a,46*sm(),0)}
     }else{   // クエーサー: 首を振る2本のジェット(光の塊が連なって飛ぶ)と、渦を巻く大きな降着円盤
+      if(s%4===0)sesHit('knots');
       if(s%4===0)for(const sg of[0,Math.PI]){const a=b.ja+sg;for(let i=0;i<3;i++)fireP(b.x+Math.cos(a)*(30+i*9),b.y+Math.sin(a)*(30+i*9),a+(i-1)*0.035,(165+loop*5)*sm(),1,{fc:NB-1})}   // ジェットの「こぶ」
       if(s%2===0){const a=rnd(0,TAU),R=84,vc=90;if(bullets.length<MAXB)bullets.push({x:b.x+Math.cos(a)*R,y:b.y+Math.sin(a)*R*0.3,vx:-Math.sin(a)*vc+Math.cos(a)*40,vy:(Math.cos(a)*vc+Math.sin(a)*40)*0.6,s:0,g:false,life:0,L:1})}   // 円盤のふちからこぼれる
       if(s%16===8){const a0=angTo(b.x,b.y);fan(b.x+Math.cos(a0)*36,b.y+Math.sin(a0)*36,5+Math.min(5+LAPN(),loop),0.15,140*sm(),2)}   // 中心は地平線なので、ふちから撃つ
@@ -1334,7 +1354,7 @@ NB_K.lrd={
   hit(b,x,y){const dx=x-b.x,dy=y-b.y;return dx*dx+dy*dy<b.r*b.r},
   draw(b,h){
     if(b.ph===1){   // 明るさは揺らがない。赤いガスの球
-      const R=74,rg=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,R);
+      const R=74*(1+0.06*(b.hb||0)),rg=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,R);   // 鼓動に合わせて繭がふくらむ
       rg.addColorStop(0,'rgba(255,175,135,0.95)');rg.addColorStop(0.2,'rgba(235,75,55,0.85)');rg.addColorStop(0.55,'rgba(150,25,30,0.5)');rg.addColorStop(1,'rgba(80,10,20,0)');
       ctx.fillStyle=rg;ctx.beginPath();ctx.arc(b.x,b.y,R,0,TAU);ctx.fill();
       ctx.strokeStyle='rgba(255,120,100,0.22)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(b.x,b.y,70,0,TAU);ctx.stroke();
@@ -1372,6 +1392,7 @@ NB_K.vacuum={
     if(p2&&s%16===8)fan(b.x,b.y,5+Math.min(4,loop>>1),0.17,135*sm(),2);
     // 泡の中(本当の真空)は、外より危ない: 暗黒の穴が湧き、何もないところから粒子が対になって生まれる
     if(b.R>70&&s%16===8&&masses.length<3){const p=vacPt(b,140,320);if(p)spawnMass({x:p[0],y:p[1],kind:grand()<0.5?'wide':'tight',boss:1})}
+    if(b.R>60&&s%4===2)sesHit('bubble',s>>2);   // 泡の中で粒子が対で生まれる瞬間に「ポコッ」
     if(b.R>60&&s%4===2)for(let k=0;k<(loop<2?1:2);k++){const p=vacPt(b,95,9999);if(!p)break;const a=rnd(0,TAU),v=(58+loop*3)*sm();
       fireP(p[0],p[1],a,v,0,{spl:1});fireP(p[0],p[1],a+Math.PI,v,0,{spl:1});ringFx(p[0],p[1],10,[255,225,170],0.35)}
   },
@@ -2014,9 +2035,9 @@ function drawBoss(b,rdt){
     for(const g of gwaves){ctx.strokeStyle='rgba(160,190,255,'+(0.18*g.amp/10)+')';ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,TAU);ctx.stroke()}
     const cols=[[170,210,255],[255,190,140]];
     for(let k=0;k<2;k++){
-      const s=b.s[k],c=cols[k],rg=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,30);
+      const s=b.s[k],c=cols[k],R=30*(1+0.45*(s.fl||0)),rg=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,R);   // 撃った星が、音と同時に光る
       rg.addColorStop(0,'rgba(255,255,255,1)');rg.addColorStop(0.35,'rgba('+c.join(',')+',0.8)');rg.addColorStop(1,'rgba('+c.join(',')+',0)');
-      ctx.fillStyle=rg;ctx.beginPath();ctx.arc(s.x,s.y,30,0,TAU);ctx.fill();
+      ctx.fillStyle=rg;ctx.beginPath();ctx.arc(s.x,s.y,R,0,TAU);ctx.fill();
     }
   }else if(NB_K[b.kind]){NB_K[b.kind].draw(b,h)
   }else if(b.kind==='hole'){
