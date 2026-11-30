@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.9.6';
+const VER='0.9.7';
 const CHANGES=[
+  ['0.9.7','2026-11-30',['💠 残機が増えるのは、深さ6・13・21・30…に着くころ（60万点・312万点・840万点・1740万点…）にしました。だんだん間が広がります']],
   ['0.9.6','2026-11-30',['💠 残機が増えるのを、ぐっと少なくしました。100万点・300万点・600万点・1000万点…と、だんだん遠くなります（これまでは15万点から20万点ごと）']],
   ['0.9.5','2026-11-30',['✨ 長く残った弾が、ぱっと消えずに「崩壊」するようにしました。消える少し前からゆらいで薄れ（このときはもう当たりません）、小さな光の輪と2本の光を残して消えます']],
   ['0.9.4','2026-11-30',['🌌 やられたあとの画面は「観測終了」だけにしました']],
@@ -650,7 +651,7 @@ function newGame(){
   player={x:W/2,y:H*0.5,inv:0,trail:[],emit:0};
   shots=[];bullets=[];enemies=[];motes=[];parts=[];masses=[];gwaves=[];wells=[];boss=null;
   score=0;lives=3;power=1;powerXP=0;loop=0;grazeCombo=0;grazeTimer=0;grazeTotal=0;worldT=0;stepPos=0;stepIdx=-1;
-  timeF=0;tfEff=0;nextExtend=1000000;banner=null;dirPhase='waves';phaseBars=-1;fireAcc=0;flash=0;magnetAll=0;moveAcc=0;nextBoss='pulsar';
+  timeF=0;tfEff=0;nextExtend=EXT_AT(0);banner=null;dirPhase='waves';phaseBars=-1;fireAcc=0;flash=0;magnetAll=0;moveAcc=0;nextBoss='pulsar';
   G=blankG();
   music.reset();
   setBanner('時空の深さ 1','');
@@ -1375,7 +1376,7 @@ function onStep(i,ago){
 /* ---------- 被弾・得点 ---------- */
 function addScore(v){
   score+=v;
-  if(score>=nextExtend){nextExtend+=1000000*(Math.round((Math.sqrt(8*nextExtend/1e6+1)-1)/2)+1);   // 残機が増えるのは 100万・300万・600万・1000万…点(だんだん遠く)
+  if(score>=nextExtend){nextExtend=extNext(nextExtend);
     if(lives<3){lives++;S.power();setBanner('残機が増えた','光は、まだ尽きない')}}
   achScore();
 }
@@ -1467,6 +1468,9 @@ function advance(dtW,tf){
   grazeTimer-=dtW;if(grazeTimer<=0)grazeCombo=0;
   player.x=q16(player.x);player.y=q16(player.y);
 }
+/* 残機が増える点数: 深さ6・13・21・30・40…に着くころの点数(およそ 20,000×深さ×(深さ−1))。間は6・7・8・9…とだんだん広がる */
+function EXT_AT(n){let D=6,g=6;for(let i=0;i<n;i++){g++;D+=g}return 20000*D*(D-1)}
+function extNext(cur){let n=0;while(EXT_AT(n)<=cur)n++;return EXT_AT(n)}
 function sim(dt){
   worldT+=dt;
   if(dt>0)buildWells();
@@ -2279,7 +2283,7 @@ function restoreSnap(){
   player={x:d.player.x*sx,y:d.player.y*sy,inv:d.player.inv||0,trail:[],emit:0};
   shots=d.shots||[];bullets=d.bullets||[];enemies=d.enemies||[];motes=d.motes||[];masses=d.masses||[];gwaves=d.gwaves||[];boss=d.boss||null;parts=[];wells=[];
   score=d.score||0;lives=d.lives||1;power=d.power||1;powerXP=d.powerXP||0;loop=d.loop||0;grazeTotal=d.grazeTotal||0;worldT=d.worldT||0;
-  stepPos=d.stepPos||0;stepIdx=d.stepIdx==null?-1:d.stepIdx;dirPhase=d.dirPhase||'waves';phaseBars=d.phaseBars||0;nextExtend=Math.max(1000000,d.nextExtend||0);
+  stepPos=d.stepPos||0;stepIdx=d.stepIdx==null?-1:d.stepIdx;dirPhase=d.dirPhase||'waves';phaseBars=d.phaseBars||0;nextExtend=Math.max(EXT_AT(0),d.nextExtend||0);
   nextBoss=d.nextBoss||'pulsar';fireAcc=d.fireAcc||0;magnetAll=d.magnetAll||0;
   G=Object.assign(blankG(),d.G||{});
   grazeCombo=0;grazeTimer=0;timeF=0;tfEff=0;flash=0;banner=null;moveAcc=0;
