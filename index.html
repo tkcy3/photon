@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.1';
+const VER='0.10.2';
 const CHANGES=[
+  ['0.10.2','2026-11-30',['🔭 止まったときの「未来の軌道」を、画面の中のすべての弾に出すようにしました（これまでは近くの弾だけ）。遠い弾ほど薄く表示します']],
   ['0.10.1','2026-11-30',['🌌 背景の天の川も、暗黒物質や重力源のまわりで重力レンズによってゆがむようにしました']],
   ['0.10.0','2026-11-30',['🕳 暗黒物質の穴が、ふいに現れて沈み込み、しばらくすると元に戻るようになりました。現れる前には方眼がかすかにたわみます。戻るとき、捕まっていた弾がほどけます','🕳 穴は2種類：大きく浅い穴（弾の流れ全体をゆるく曲げる）と、小さく深い穴（近くの弾を鋭く曲げる）。深さ3から大きい穴も出て、深いところでは2つ同時に現れることもあります','🎻 宇宙ひも：第2段階から、ちぎれた輪がつぶれて暗黒の穴になります','🫧 偽の真空：泡の中に暗黒の穴が湧きます']],
   ['0.9.8','2026-11-30',['🧹 設定の「記録のリセット」と「すべて初期化」で、リプレイも消えるようにしました']],
@@ -1857,14 +1858,14 @@ function bulletColorIdx(b){
 function drawPredictions(stop){
   if(stop<0.02||!bullets.length)return;
   const near=[];
-  for(const b of bullets){const dx=b.x-player.x,dy=b.y-player.y,d2=dx*dx+dy*dy;if(d2<320*320)near.push([d2,b])}
+  for(const b of bullets){if(b.life>21||b.x<-10||b.x>W+10||b.y<-10||b.y>H+10)continue;const dx=b.x-player.x,dy=b.y-player.y;near.push([dx*dx+dy*dy,b])}
   near.sort((a,b)=>a[0]-b[0]);
-  const n=Math.min(70,near.length);
+  const n=Math.min(180,near.length);
   ctx.lineWidth=1;ctx.setLineDash([2,5]);ctx.lineDashOffset=-realT*14;
   for(let i=0;i<n;i++){
     const b=near[i][1];let x=b.x,y=b.y,vx=b.vx,vy=b.vy,bt=b.bt||0;
     const c=tempRGB(-1+2*bulletColorIdx(b)/(NB-1));
-    ctx.strokeStyle='rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+(0.7*stop*(1-i/n*0.6))+')';
+    ctx.strokeStyle='rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+(0.7*stop*(1-Math.min(1,Math.sqrt(near[i][0])/650)*0.6))+')';
     ctx.beginPath();ctx.moveTo(x,y);
     for(let k=0;k<26;k++){
       gravAt(x,y);if(GABS)break;
