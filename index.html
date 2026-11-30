@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.0';
+const VER='0.10.1';
 const CHANGES=[
+  ['0.10.1','2026-11-30',['🌌 背景の天の川も、暗黒物質や重力源のまわりで重力レンズによってゆがむようにしました']],
   ['0.10.0','2026-11-30',['🕳 暗黒物質の穴が、ふいに現れて沈み込み、しばらくすると元に戻るようになりました。現れる前には方眼がかすかにたわみます。戻るとき、捕まっていた弾がほどけます','🕳 穴は2種類：大きく浅い穴（弾の流れ全体をゆるく曲げる）と、小さく深い穴（近くの弾を鋭く曲げる）。深さ3から大きい穴も出て、深いところでは2つ同時に現れることもあります','🎻 宇宙ひも：第2段階から、ちぎれた輪がつぶれて暗黒の穴になります','🫧 偽の真空：泡の中に暗黒の穴が湧きます']],
   ['0.9.8','2026-11-30',['🧹 設定の「記録のリセット」と「すべて初期化」で、リプレイも消えるようにしました']],
   ['0.9.7','2026-11-30',['💠 残機が増えるのは、深さ6・13・21・30…に着くころ（60万点・312万点・840万点・1740万点…）にしました。だんだん間が広がります']],
@@ -1274,8 +1275,33 @@ function buildNebula(k,pass){
   return{cv:cv2,st:cv3,TW,TH,sc};
 }
 /* 天の川は、ときどきだけ通りすぎる(ずっとあると単調なので)。世界の時間でおよそ1〜2分半に一度。色は今の深さの重力源に合わせる */
+/* 天の川も重力レンズでゆがむ: 重力源のまわりの円だけ、像を β=θ(1−θE²/θ²) の写し方で描きなおす
+   (円のふちに向かってゆがみを0にしぼるので、つなぎ目は見えない。中心近くは反対側の像になる)
+   天の川はいちばん遠い背景なので、近くの星よりアインシュタイン半径を大きく(1.8倍)する */
+function nebLayer(img,al,y,h){
+  const L=[];
+  for(const w of wells){if(!(w.lensE>=5))continue;const R=Math.min(200,w.lensE*1.8*4);if(w.x+R<0||w.x-R>W||w.y+R<y||w.y-R>y+h)continue;L.push({w,R})}
+  ctx.globalAlpha=al;
+  if(!L.length){ctx.drawImage(img,0,y,W,h);return}
+  ctx.save();ctx.beginPath();ctx.rect(0,y,W,h);for(const l of L){ctx.moveTo(l.w.x+l.R,l.w.y);ctx.arc(l.w.x,l.w.y,l.R,0,TAU)}ctx.clip('evenodd');
+  ctx.drawImage(img,0,y,W,h);ctx.restore();
+  for(const l of L)nebLensPatch(img,y,h,l.w,l.R,al);
+}
+function nebLensPatch(img,y,h,w,R,al){
+  let d=img._d;if(!d){try{d=img._d=img.getContext('2d').getImageData(0,0,img.width,img.height)}catch(e){return}}
+  const kx=img.width/W,ky=img.height/h,P=Math.max(8,Math.min(200,Math.ceil(2*R*kx)));
+  let lc=NEB.lc;if(!lc||lc.width!==P){lc=NEB.lc=document.createElement('canvas');lc.width=lc.height=P}
+  const lx=lc.getContext('2d'),out=lx.createImageData(P,P),o=out.data,src=d.data,IW=img.width,IH=img.height;
+  const E=w.lensE*1.8,E2=E*E,R2=R*R,st=2*R/P,x0=w.x-R,y0=w.y-R;
+  for(let j=0;j<P;j++){const Y=y0+(j+0.5)*st,dy=Y-w.y;
+    for(let i=0;i<P;i++){const X=x0+(i+0.5)*st,dx=X-w.x,r2=dx*dx+dy*dy;if(r2>R2)continue;
+      const q=1-r2/R2,f=E2/Math.max(r2,9)*q*q,u=clamp(((X-dx*f)*kx)|0,0,IW-1),v=clamp(((Y-dy*f-y)*ky)|0,0,IH-1);
+      const si=(v*IW+u)*4,oi=(j*P+i)*4;o[oi]=src[si];o[oi+1]=src[si+1];o[oi+2]=src[si+2];o[oi+3]=src[si+3]}}
+  lx.putImageData(out,0,0);
+  ctx.save();ctx.beginPath();ctx.arc(w.x,w.y,R,0,TAU);ctx.clip();ctx.globalAlpha=al;ctx.drawImage(lc,x0,y0,2*R,2*R);ctx.restore();
+}
 function drawNebula(){
-  const tw=Math.ceil(W*0.25),put=(t,y,a)=>{const h=t.TH/t.sc;ctx.globalAlpha=a*0.55;ctx.drawImage(t.cv,0,y,W,h);ctx.globalAlpha=a*0.65;ctx.drawImage(t.st,0,y,W,h);ctx.globalAlpha=1};
+  const tw=Math.ceil(W*0.25),put=(t,y,a)=>{const h=t.TH/t.sc;nebLayer(t.cv,a*0.55,y,h);nebLayer(t.st,a*0.65,y,h);ctx.globalAlpha=1};
   if(state==='title'){if(!NEB.tTex||NEB.tTex.TW!==tw)NEB.tTex=buildNebula(5,true);put(NEB.tTex,(H-NEB.tTex.TH/NEB.tTex.sc)/2,1);return}
   if(!NEB.next)NEB.next=nebOff+6*(35+Math.random()*40);
   if(!NEB.seg&&nebOff>=NEB.next){NEB.n++;NEB.seg={t:buildNebula(loop+1+NEB.n*8,true),o:nebOff}}
