@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.9.8';
+const VER='0.10.0';
 const CHANGES=[
+  ['0.10.0','2026-11-30',['🕳 暗黒物質の穴が、ふいに現れて沈み込み、しばらくすると元に戻るようになりました。現れる前には方眼がかすかにたわみます。戻るとき、捕まっていた弾がほどけます','🕳 穴は2種類：大きく浅い穴（弾の流れ全体をゆるく曲げる）と、小さく深い穴（近くの弾を鋭く曲げる）。深さ3から大きい穴も出て、深いところでは2つ同時に現れることもあります','🎻 宇宙ひも：第2段階から、ちぎれた輪がつぶれて暗黒の穴になります','🫧 偽の真空：泡の中に暗黒の穴が湧きます']],
   ['0.9.8','2026-11-30',['🧹 設定の「記録のリセット」と「すべて初期化」で、リプレイも消えるようにしました']],
   ['0.9.7','2026-11-30',['💠 残機が増えるのは、深さ6・13・21・30…に着くころ（60万点・312万点・840万点・1740万点…）にしました。だんだん間が広がります']],
   ['0.9.6','2026-11-30',['💠 残機が増えるのを、ぐっと少なくしました。100万点・300万点・600万点・1000万点…と、だんだん遠くなります（これまでは15万点から20万点ごと）']],
@@ -664,7 +665,7 @@ function setBanner(text,sub){banner={text,sub,t:0}}
 let GX=0,GY=0,GL=1,GABS=false;
 function buildWells(){
   wells.length=0;
-  for(const m of masses)wells.push({x:m.x,y:m.y,gm:m.gm,s2:m.soft*m.soft,rs:7,absorb:0,lensE:m.lensE,warp:m.warp,ws2:3600});
+  for(const m of masses){const e=massEnv(m);if(e<=0.002)continue;const ws=m.ws||60;wells.push({x:m.x,y:m.y,gm:m.gm*e,s2:m.soft*m.soft,rs:7,absorb:0,lensE:m.lensE*e,warp:m.warp*e,ws2:ws*ws})}
   if(boss&&!boss.dead){
     const b=boss;
     if(b.kind==='pulsar')wells.push({x:b.x,y:b.y,gm:2.6e5,s2:900,rs:9,absorb:0,lensE:9,warp:2400,ws2:2500});
@@ -813,9 +814,29 @@ function spawnEnemy(kind,x,y,opt){
   const e=Object.assign({kind,x,y,t:0,vx:0,vy:0,hp:1,r:12,pts:100,mt:2,hit:0,ph:(grand()*16)|0,lag:0,gone:false,dead:false},opt||{});
   KIND[kind].init(e);enemies.push(e);markFound(kind);return e;
 }
-function spawnMass(){
+/* o: {x,y,kind:'wide'|'tight',boss} 。返り値は作った穴(近すぎて作れなければ null) */
+function spawnMass(o){
+  o=o||{};
+  const wide=o.kind?o.kind==='wide':(loop>=2&&grand()<0.45),near=wide?190:150;
+  let x=o.x,y=o.y;
+  if(x===undefined){for(let k=0;k<10;k++){x=rnd(W*0.15,W*0.85);y=rnd(H*0.1,H*0.5);if(!player||Math.hypot(x-player.x,y-player.y)>=near)break}}
+  if(player&&Math.hypot(x-player.x,y-player.y)<near*0.8)return null;   // あなたのすぐそばには現れない
   markFound('dm');
-  masses.push({x:rnd(W*0.2,W*0.8),y:-90,vy:22,gm:1.0e6,soft:36,core:9,lensE:20,warp:3000,t:rnd(0,9)});
+  const g=loop<2?0.75:1,m=wide
+    ?{gm:2.0e6*g,soft:64,core:12,lensE:30,warp:4200,ws:110,kind:'wide'}
+    :{gm:0.8e6*g,soft:22,core:7,lensE:14,warp:2600,ws:52,kind:'tight'};
+  Object.assign(m,{x,y,vy:16,t:rnd(0,9),a:0,boss:o.boss?1:0},
+    o.boss?{T0:0.3,T1:0.6,T2:rnd(2,3),T3:1.5}:{T0:0.8,T1:1.4,T2:rnd(3,6),T3:2});
+  masses.push(m);return m;
+}
+/* 穴の深さ 0〜1: かすかにたわむ(T0) → 沈み込む(T1) → 保つ(T2) → 元に戻る(T3) */
+function massEnv(m){
+  if(m.a===undefined)return 1;
+  const ss=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};let a=m.a;
+  if(a<m.T0)return 0.15*ss(a/m.T0);a-=m.T0;
+  if(a<m.T1)return 0.15+0.85*ss(a/m.T1);a-=m.T1;
+  if(a<m.T2)return 1-0.06*(0.5-0.5*Math.cos(a*2.4));a-=m.T2;
+  return 1-ss(a/m.T3);
 }
 function spawnWave(n){
   const pool=['probe','probe','triad','comet'];
@@ -894,6 +915,7 @@ function bossHitTest(b,x,y){
   const dx=x-b.x,dy=y-b.y;return dx*dx+dy*dy<b.r*b.r;
 }
 function bossDie(b){
+  for(const m of masses)if(m.boss&&m.a!==undefined)m.a=Math.max(m.a,m.T0+m.T1+m.T2);   // ボスが作った穴は、倒すと元に戻りはじめる
   b.dead=true;G.bosses++;achBoss(b);vib([40,60,40]);
   const pts=20000*(loop+1);score+=pts;
   spark(b.x,b.y,120,[255,240,220],320);ringFx(b.x,b.y,W*0.9,[180,210,255],1.6);ringFx(b.x,b.y,W*0.5,[255,200,150],1.1);
@@ -1051,7 +1073,7 @@ NB_K.string={
     if(!b.enter)b.y=b.ty+Math.sin(sw*0.17)*H*0.08*e;
     const lim=W*0.46/Math.cos(b.ang);
     for(const q of b.kk){q.u+=q.v*dt;if(q.u>lim){q.u=lim;q.v=-Math.abs(q.v)}if(q.u<-lim){q.u=-lim;q.v=Math.abs(q.v)}}
-    for(let i=b.lps.length-1;i>=0;i--){const L=b.lps[i];L.t+=dt;L.y+=L.vy*dt;L.x+=Math.sin(L.t*1.3+L.id)*14*dt;if(L.t>5)b.lps.splice(i,1)}   // ちぎれた輪は、ふるえながら縮んでいく
+    for(let i=b.lps.length-1;i>=0;i--){const L=b.lps[i];L.t+=dt;L.y+=L.vy*dt;L.x+=Math.sin(L.t*1.3+L.id)*14*dt;if(L.t>5){if(!b.dex&&(b.st||1)>=2&&masses.length<3&&L.y>20&&L.y<H*0.8)spawnMass({x:L.x,y:L.y,kind:'tight',boss:1});b.lps.splice(i,1)}}   // ちぎれた輪は、ふるえながら縮んでいく。第2段階からは、つぶれて暗黒の穴になる
     if(b.wp&&player){const w=b.wp;w.u+=w.d*300*dt;   // ひもを走る波: 通ったところから順に、あなたの側へ弾がはじき出される
       if(Math.abs(w.u-w.last)>=24){w.last=w.u;const[tx,ty,nx,ny]=this.ax(b),pd=(player.x-b.x)*nx+(player.y-b.y)*ny,sg=pd>0?1:-1;
         fire(b.x+tx*w.u,b.y+ty*w.u,Math.atan2(ny*sg,nx*sg),(88+loop*3)*sm(),1)}
@@ -1331,6 +1353,9 @@ function nbFast(b,s,st){
   if(b.fq&&b.fq.length){for(const q of b.fq)if(s>=q.at&&!q.done){q.done=1;if(NB_FIRE[q.k])NB_FIRE[q.k](b,q)}b.fq=b.fq.filter(q=>!q.done)}
   if(b.dex||st<2||!NB_FAST[b.kind])return;
   const per=st>=4?16:32;if(s%per===(b.kind==='pulsar'?6:14))NB_FAST[b.kind](b,s,st);
+  if(b.kind==='vacuum'&&b.R>70&&s%32===8&&masses.length<3){   // 偽の真空: 泡の中に暗黒の穴が湧く
+    const a=rnd(0,TAU),r=rnd(0.25,0.75)*Math.min(b.R,300),x=b.x+Math.cos(a)*r,y=b.y+Math.sin(a)*r;
+    if(x>30&&x<W-30&&y>60&&y<H*0.72)spawnMass({x,y,kind:grand()<0.5?'wide':'tight',boss:1})}
 }
 function drawFastWarn(b){
   return;   // ガイドは出さない(ユーザー: よく見てよければいい)
@@ -1354,7 +1379,7 @@ function onBar(){
   phaseBars++;
   if(dirPhase==='waves'){
     if(phaseBars<1){}
-    else if(phaseBars<=WAVE_BARS){spawnWave(phaseBars);if(phaseBars%5===2&&masses.length<2)spawnMass()}
+    else if(phaseBars<=WAVE_BARS){spawnWave(phaseBars);if(phaseBars%(loop<2?5:3)===2&&masses.length<(loop<2?1:loop<8?2:3)){spawnMass();if(loop>=4&&grand()<0.3&&masses.length<3)spawnMass()}}
     else if(enemies.length===0||phaseBars>WAVE_BARS+3){
       dirPhase='warn';phaseBars=0;nextBoss=BOSS_ORDER[loop%BOSS_ORDER.length];
       const inf=BOSS_INFO[nextBoss];setBanner('重力異常 — '+inf.name,inf.sub);S.wave();
@@ -1500,7 +1525,7 @@ function sim(dt){
   // 敵
   for(const e of enemies){e.t+=dt;KIND[e.kind].upd(e,dt);if(e.y>H+50)e.gone=true}
   if(boss&&!boss.dead)bossUpd(boss,dt);
-  for(let i=masses.length-1;i>=0;i--){const m=masses[i];m.y+=m.vy*dt;m.t+=dt;if(m.y>H+160)masses.splice(i,1)}
+  for(let i=masses.length-1;i>=0;i--){const m=masses[i];m.y+=m.vy*dt;m.t+=dt;if(m.a!==undefined)m.a+=dt;if(m.y>H+160||(m.a!==undefined&&m.a>m.T0+m.T1+m.T2+m.T3))masses.splice(i,1)}
   for(let i=gwaves.length-1;i>=0;i--){const g=gwaves[i];g.r+=230*dt;g.amp*=Math.exp(-0.25*dt);if(g.r>H*1.4)gwaves.splice(i,1)}
   // 敵弾
   for(let i=bullets.length-1;i>=0;i--){
@@ -1650,15 +1675,16 @@ function drawGrid(stop){
   ctx.stroke();
 }
 function drawMass(m){ // 暗黒物質: 光らない。背景を暗く沈ませ、ゆがみと重力レンズの輪だけで存在がわかる
-  const R=78,rg=ctx.createRadialGradient(m.x,m.y,0,m.x,m.y,R);
-  rg.addColorStop(0,'rgba(8,2,20,0.72)');rg.addColorStop(0.45,'rgba(20,6,40,0.42)');rg.addColorStop(1,'rgba(20,6,40,0)');
+  const e=massEnv(m);if(e<=0.002)return;
+  const R=(m.ws?m.ws*1.45:78)*(0.55+0.45*e),rg=ctx.createRadialGradient(m.x,m.y,0,m.x,m.y,R);
+  rg.addColorStop(0,'rgba(8,2,20,'+(0.72*e)+')');rg.addColorStop(0.45,'rgba(20,6,40,'+(0.42*e)+')');rg.addColorStop(1,'rgba(20,6,40,0)');
   ctx.fillStyle=rg;ctx.beginPath();ctx.arc(m.x,m.y,R,0,TAU);ctx.fill();
   ctx.globalCompositeOperation='lighter';
   ctx.lineWidth=1;ctx.setLineDash([3,7]);
   for(let i=0;i<2;i++){
     ctx.lineDashOffset=m.t*(i?-9:6);
-    ctx.strokeStyle='rgba(170,110,255,'+(0.46-i*0.16)+')';
-    ctx.beginPath();ctx.arc(m.x,m.y,m.lensE*(1.25+i*0.9),0,TAU);ctx.stroke();
+    ctx.strokeStyle='rgba(170,110,255,'+((0.46-i*0.16)*Math.min(1,e*1.4))+')';
+    ctx.beginPath();ctx.arc(m.x,m.y,Math.max(2,m.lensE*e*(1.25+i*0.9)),0,TAU);ctx.stroke();
   }
   ctx.setLineDash([]);
   ctx.globalCompositeOperation='source-over';
@@ -2086,15 +2112,15 @@ const DEX=[
   {id:'comet',s:'荷電粒子',n:'荷電粒子',d:'磁場の中でらせんを描いて走る。通り道に、泡箱の飛跡のような弾を落としていく。'},
   {id:'spinner',s:'原子',n:'原子',d:'陽子と中性子の核を、3本の電子軌道が囲む。しばらく居すわって、拍に合わせて輪の弾を放つ。'},
   {id:'lancer',s:'スピン粒子',n:'スピン粒子',d:'自転の向きを示す矢印が、すりこぎのように首をふる。あなたを狙って、弾を一列に撃ちこむ。'},
-  {id:'dm',s:'暗黒物質',n:'暗黒物質',d:'光を出さない、見えない重力のかたまり。空間のゆがみと、背景の星のゆがみだけが、その居場所を教えてくれる。'},
+  {id:'dm',s:'暗黒物質',n:'暗黒物質',d:'光を出さない、見えない重力のかたまり。空間のゆがみと、背景の星のゆがみだけが、その居場所を教えてくれる。ふいに現れて沈み込み、しばらくすると元に戻る。大きく浅い穴と、小さく深い穴がある。'},
   {id:'pulsar',s:'パルサー',n:'パルサー',d:'灯台のように回る中性子星。回転する光のビームが、曲の拍を刻む。'},
   {id:'binary',s:'連星',n:'連星',d:'回り合うふたつの星。ひと回りごとに重力波が広がり、時空のマス目と弾をゆらす。'},
   {id:'hole',s:'ブラックホール',n:'ブラックホール',d:'光さえ逃れられない時空の底。降着円盤の弾が渦を巻き、地平線のふちではホーキング放射の粒が生まれる。'},
   {id:'magnetar',s:'マグネター',n:'マグネター',d:'地球の磁場の千兆倍をこえる磁場をもつ中性子星。一瞬だけ光る電波「高速電波バースト」の出どころの一つとわかってきたが、すべての正体はまだ謎。閃光は宇宙を渡るうちに、高い周波数(青)ほど先に、低い周波数(赤)ほど遅れて届く。電気を帯びた弾は磁場でくるりと曲がるが、電気をもたない光子はまっすぐ進む。'},
   {id:'worm',s:'ワームホール',n:'ワームホール',d:'離れた2つの場所をつなぐ時空のトンネル。相対論の方程式には解があるが、通り抜けられる形で保つには「負のエネルギー」をもつ物質がいり、実在するかはわからない。入ったものは、もう一方の口から出てくる。口どうしの時間がずれていると、入る前のものが先に出てくる。光子が通り抜けるたびに、のどは不安定になる。'},
-  {id:'string',s:'宇宙ひも',n:'宇宙ひも',d:'宇宙が冷えて固まるときに残ったかもしれない、細くて重い時空の傷あと。予言されているが、まだ見つかっていない。引き寄せる力はないのに、まわりの空間がくさび形に欠けていて、向こう側のものが2重に見え、またいだものは位置が飛ぶ。ひもの折れ目からは重力波が出る。'},
+  {id:'string',s:'宇宙ひも',n:'宇宙ひも',d:'宇宙が冷えて固まるときに残ったかもしれない、細くて重い時空の傷あと。予言されているが、まだ見つかっていない。引き寄せる力はないのに、まわりの空間がくさび形に欠けていて、向こう側のものが2重に見え、またいだものは位置が飛ぶ。ひもの折れ目からは重力波が出る。ちぎれた輪が縮んでつぶれると、重い穴が生まれるかもしれない。'},
   {id:'lrd',s:'赤い点',n:'赤い点(リトル・レッド・ドット)',d:'ウェッブ宇宙望遠鏡が初期の宇宙に見つけた、小さく赤い天体。ブラックホールのようなのにX線がほとんど出ず、明るさも揺らがない。濃いガスの繭に包まれて急成長する巨大ブラックホールだとする説が出ているが、まだ決着はついていない。繭が晴れると青いクエーサーがあらわれ、ジェットはこちらを向いたときだけまぶしく光る。'},
-  {id:'vacuum',s:'偽の真空',n:'偽の真空',d:'ヒッグス粒子とトップクォークの質量の測定は、今の宇宙の真空が、いちばん安定な状態ではない「準安定」である可能性を示している。どこかで本当の真空の泡が生まれると、光に近い速さで広がり、中では物理法則そのものが変わる。泡の壁を抜けた弾は、法則の違う真空で2つに分かれる。倒すと、新しい宇宙が始まる。'},
+  {id:'vacuum',s:'偽の真空',n:'偽の真空',d:'ヒッグス粒子とトップクォークの質量の測定は、今の宇宙の真空が、いちばん安定な状態ではない「準安定」である可能性を示している。どこかで本当の真空の泡が生まれると、光に近い速さで広がり、中では物理法則そのものが変わる。泡の壁を抜けた弾は、法則の違う真空で2つに分かれ、泡の中には暗黒の穴が湧く。倒すと、新しい宇宙が始まる。'},
 ];
 function markFound(id){if(RP)return;
   if(ST.found.includes(id))return;ST.found.push(id);if(G)G.found.push(id);store(LS_ST,ST);
