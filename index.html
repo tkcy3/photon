@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.11.2';
+const VER='0.11.3';
 const CHANGES=[
+  ['0.11.3','2026-11-30',['🥁 重力源ごとのセッションを、曲に埋もれず聞こえる音に作り直しました。連星＝高く硬い「ピン・ポン」が左右で交互に、ブラックホール＝吸い込まれていく風「ヒュオッ」、ワームホール＝逆再生のシンバル「スーッ…パッ」、赤い点＝繭の中でもくっきり聞こえる鼓動 → ジェットのこぶの「プププッ」、偽の真空＝泡の「ポコッ」']],
   ['0.11.2','2026-11-30',['🥁 重力源を倒したあとのつなぎから、ブラシのスネアを外しました（小さなハイハットとベースでつなぎます）']],
   ['0.11.1','2026-11-30',['🥁 重力源を倒したあとも曲が途切れないように、ブラシのスネア・小さなハイハット・ベースを細く残してつなぐようにしました。次の調へ入る直前にスネアが小さく転がり、新しい深さはリズムが続いたまま始まります','🕳 ブラックホールの鼓動を、太鼓と聞き分けられる「ドクン」という音にして、太鼓の合間で鳴るようにしました（赤い点の繭の中の鼓動も同じ音をこもらせたもの）']],
   ['0.11.0','2026-11-30',['🎵 深さが増すほど曲の調が下がっていきます（ファ→ミ→レ→ド→シ♭→ラ→ソ→ファ）。重力源を倒したあとは和音がそっとほどけ、鐘がゆっくり降りていき、そのまま次の調へ。新しい深さは静かに始まり、楽器が1つずつ戻ってきます','🌌 最後の重力源（偽の真空）を倒すと、宇宙が冷えていくように曲ごと沈んで静まり返り、新しい宇宙は鐘の一音から生まれ直します','🥁 重力源ごとに、拍に合わせて鳴るその重力源らしい音が加わりました（連星は左右で交互に、ブラックホールは重い鼓動、ワームホールは逆再生の鐘、宇宙ひもは弦、赤い点は繭の中の鼓動とジェット、偽の真空は泡、マグネターは電波）','🔴 赤い点の繭（前半）の弾が下まで届くようにしました。ガスの殻と熱の腕が速くなり、繭の下から重いガスがこぼれ落ちてきます']],
@@ -688,9 +689,42 @@ const SES={
     o.connect(g);g.connect(musicBus);env(g,t,v*0.12/(h*0.8+0.2),0.003,1.1/h);o.start(t);o.stop(t+1.2)})},
   air(t,v){const s=ac.createBufferSource();s.buffer=noiseBuf;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=1.2;
     const g=ac.createGain();s.connect(bp);bp.connect(g);g.connect(musicBus);env(g,t,0.09*v,0.004,0.16);s.start(t,Math.random());s.stop(t+0.22)},
+  // ここからは聞き比べで「聞こえない」と言われたものの作り直し: 曲の鐘・太鼓・ベースとかぶらない高さと音色にする
+  star(m,t,pan,v){   // 連星: 鐘より上の高さで、硬く短い「ピン」
+    const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),g2=ac.createGain();o.type='triangle';o.frequency.value=mtof(m);o2.frequency.value=mtof(m)*3.01;g2.gain.value=0.4;
+    o.connect(g);o2.connect(g2);g2.connect(g);let out=g;if(ac.createStereoPanner){const pn=ac.createStereoPanner();pn.pan.value=pan;g.connect(pn);out=pn}out.connect(musicBus);
+    env(g,t,v,0.002,0.12);o.start(t);o2.start(t);o.stop(t+0.16);o2.stop(t+0.16)},
+  fall(t,v,d){   // ブラックホール: 吸い込まれていく「ヒュオッ」(高い風が低く落ちる)
+    const s=ac.createBufferSource();s.buffer=noiseBuf;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=2.5;
+    bp.frequency.setValueAtTime(3200,t);bp.frequency.exponentialRampToValueAtTime(260,t+d);const g=ac.createGain();s.connect(bp);bp.connect(g);g.connect(musicBus);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+d*0.25);g.gain.exponentialRampToValueAtTime(0.0001,t+d);s.start(t,Math.random());s.stop(t+d+0.05)},
+  revn(t,d,v){   // ワームホール: 逆再生のシンバル「スーッ…パッ」(だんだん大きくなって、ぷつっと切れる)
+    const s=ac.createBufferSource();s.buffer=noiseBuf;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const g=ac.createGain();s.connect(hp);hp.connect(g);g.connect(musicBus);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+d);g.gain.linearRampToValueAtTime(0.0001,t+d+0.02);s.start(t,Math.random());s.stop(t+d+0.05)},
+  beat(t,v){   // 赤い点の繭: 「ドクン」。曲は繭でこもるが、鼓動だけはこもらせずにくっきり鳴らす(sesBus は曲のこもりを通らない)
+    const out=sesBus||musicBus;
+    const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(300,t);o.frequency.exponentialRampToValueAtTime(140,t+0.1);o.connect(g);g.connect(out);env(g,t,0.3*v,0.002,0.16);o.start(t);o.stop(t+0.22);
+    const s=ac.createBufferSource();s.buffer=noiseBuf;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=1.2;const gn=ac.createGain();s.connect(bp);bp.connect(gn);gn.connect(out);env(gn,t,0.26*v,0.001,0.05);s.start(t,Math.random());s.stop(t+0.08)},
+  knots(m,t,v){   // 赤い点のクエーサー: ジェットのこぶが3つ連なって飛ぶ「プププッ」(撃つ弾と同じ3連)
+    for(let i=0;i<3;i++){const ti=t+i*0.055,o=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain();o.type='square';o.frequency.setValueAtTime(mtof(m-i*2),ti);
+      lp.type='lowpass';lp.frequency.value=2600;o.connect(lp);lp.connect(g);g.connect(musicBus);env(g,ti,v*(1-i*0.2),0.002,0.05);o.start(ti);o.stop(ti+0.08)}},
+  bubble(m,t,v){   // 偽の真空: 泡の「ポコッ」(高い音が一瞬でさらに上へ跳ねる)
+    const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(mtof(m),t);o.frequency.exponentialRampToValueAtTime(mtof(m)*2.6,t+0.05);
+    o.connect(g);g.connect(musicBus);env(g,t,v,0.002,0.07);o.start(t);o.stop(t+0.1)},
   bloop(m,t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(mtof(m),t);o.frequency.exponentialRampToValueAtTime(mtof(m+12),t+0.07);
     o.connect(g);g.connect(musicBus);env(g,t,v,0.004,0.16);o.start(t);o.stop(t+0.22)}
 };
+function sessStep(id,s,t,p,st,ST){
+  if(id==='pulsar'){if(s%2===0)tick(t)}                                                     // 灯台の光の「チッチッ」
+  else if(id==='magnetar'){if(s%4===2)SES.blip(t,1900,520,0.05)}                             // 磁気圏の電波: 短く滑り落ちる
+  else if(id==='binary'){const f=st>=3;if(f||s%2===0){const L=(f?s:s>>1)%2;SES.star(p[L?2:0]+36,t,L?0.8:-0.8,0.11)}}   // 2つの星が左右で交互に「ピン・ポン」。近づくと速く
+  else if(id==='hole'){if(s%8===4)SES.fall(t,0.32,ST*4)}                                     // 吸い込まれていく「ヒュオッ」
+  else if(id==='worm'){if(s%8===4)SES.revn(t,ST*4,0.13)}                                     // 逆再生のシンバル: 次の拍へ吸い込まれる(時間のずれ)
+  else if(id==='string'){if(s%4===0)SES.pluck(mtof(p[0]+12)*[1,1.5,2,1.5][s>>2],t,0.5)}      // 弦をはじく低い繰り返し
+  else if(id==='lrd1'){if(s%16===4||s%16===6||s%16===12||s%16===14)SES.beat(t,s%8===4?1:0.6)}   // 繭の中の鼓動「ドクン、ドクン」
+  else if(id==='lrd2'){if(s%4===0)SES.knots(p[0]+36,t,0.07)}                               // ジェットのこぶを撃つ拍に「プププッ」
+  else if(id==='vacuum'){if(s%2===0)SES.bubble(p[(s>>1)%p.length]+36,t,s%4===0?0.09:0.05)}    // 泡の「ポコッ」
+}
 const music={pads:null,cb:-9,wb:99,
   reset(){if(this.pads&&ac)padRelease(this.pads,ac.currentTime);this.pads=null;this.cb=-9;this.wb=99;MX.lp=1},
   step(i,ago){
@@ -747,17 +781,7 @@ const music={pads:null,cb:-9,wb:99,
     else{const D=trC({p:[48,53,55,58,62],b:36},k2);if(s===0){if(this.pads)padRelease(this.pads,t);this.pads=padA(D.p,t,1.0)}   // 次の調の入口の和音
       const j=[0,3,6,9,12].indexOf(s);if(j>=0)bell([70,67,65,62,60][j]+k2,t,0.24-j*0.02,arpBus,2.6);this.thread(s,t,D,{sn:0.45,hh:0.45,bs:0.5,fill:1})}
   },
-  session(b,s,t){
-    const p=curChord.p,K=b.kind,st=b.st||1,ST=1/SPS;
-    if(K==='pulsar'){if(s%2===0)tick(t)}                                                  // 灯台の光の「チッチッ」
-    else if(K==='magnetar'){if(s%4===2)SES.blip(t,1900,520,0.05)}                          // 磁気圏の電波: 短く滑り落ちる
-    else if(K==='binary'){const f=st>=3;if(f||s%2===0){const L=(f?s:s>>1)%2;SES.ping(p[L?2:0]+24,t,L?0.7:-0.7,0.06)}}   // 2つの星が左右で交互に。近づくと速く
-    else if(K==='hole'){if(s%8===4||s%8===6)SES.thump(t,s%8===4?1:0.6)}                    // 重い心臓の鼓動(太鼓の合間に「ドクン」)
-    else if(K==='worm'){if(s%8===4)SES.rev(p[(s>>3)%p.length]+24,t,ST*4)}                  // 逆再生の鐘: 次の拍へ吸い込まれる(時間のずれ)
-    else if(K==='string'){if(s%4===0)SES.pluck(mtof(p[0]+12)*[1,1.5,2,1.5][s>>2],t,0.5)}   // 弦をはじく低い繰り返し
-    else if(K==='lrd'){if(b.ph===1){if(s%16===4||s%16===6)SES.thump(t,s%16===4?0.8:0.5,1)}else if(s%4===0)SES.air(t,1)}   // 繭の中の鼓動 → ジェットのこぶ(撃つ拍)
-    else if(K==='vacuum'){if(s%4===0)SES.bloop(p[(s>>2)%p.length]+12,t,0.05)}              // 泡がはじける
-  }
+  session(b,s,t){sessStep(b.kind==='lrd'?'lrd'+b.ph:b.kind,s,t,curChord.p,b.st||1,1/SPS)}
 };
 
 
@@ -1794,7 +1818,7 @@ function updateAudio(tf,dt){
   const up=tf>audTf;
   audTf+=(tf-audTf)*(1-Math.exp(-(dt||0.016)/(up?0.35:0.7)));
   const n=ac.currentTime,f=Math.min(1,audTf);
-  musicBus.gain.setTargetAtTime(state==='play'?Math.min(1,audTf*1.8)*0.9:0,n,0.25);
+  musicBus.gain.setTargetAtTime(state==='play'?Math.min(1,audTf*1.8)*0.9:0,n,0.25);if(sesBus)sesBus.gain.setTargetAtTime(state==='play'?Math.min(1,audTf*1.8)*0.9:0,n,0.25);
   musicLP.frequency.setTargetAtTime((900+8000*Math.pow(f,1.2))*(boss&&!boss.dead&&boss.kind==='lrd'&&boss.ph===1?0.22:1)*MX.lp,n,0.4);
   droneGain.gain.setTargetAtTime(state==='play'?(1-Math.min(1,audTf*4))*0.05:0.03,n,0.5);
   ambBus.gain.setTargetAtTime(state==='play'?0.62*(1-Math.min(1,audTf*2.2)):0.55,n,0.5);
@@ -2155,7 +2179,7 @@ function drawBanner(){
 }
 
 /* ---------- 音の入口: BGM(曲・静止中の曲・うなり)と効果音を、設定の音量で ---------- */
-let bgmGain=null,bgmRev=null;
+let bgmGain=null,bgmRev=null,sesBus=null;
 const BGM_VOL=[0,0.45,0.8,1.15];
 function applyVol(){
   if(!ac)return;const n=ac.currentTime,v=BGM_VOL[SET.bgm|0]||0;
@@ -2175,6 +2199,7 @@ function initAudio(){
   bgmGain=ac.createGain();bgmGain.gain.value=0;musDuck=ac.createGain();musDuck.gain.value=1;bgmGain.connect(musDuck);musDuck.connect(master);   // musDuck: 穴が沈むとき、BGMを一瞬引いて「ズーン」を聞かせる
   bgmRev=ac.createGain();bgmRev.gain.value=0;bgmRev.connect(reverb);
   musicBus=ac.createGain();musicBus.gain.value=0;
+  sesBus=ac.createGain();sesBus.gain.value=0;sesBus.connect(bgmGain);   // 重力源のセッションのうち、曲のこもり(musicLP)を通さず鳴らす音
   musicLP=ac.createBiquadFilter();musicLP.type='lowpass';musicLP.frequency.value=8000;musicLP.Q.value=0.6;
   musicBus.connect(musicLP);musicLP.connect(bgmGain);
   const ms=ac.createGain();ms.gain.value=0.7;musicLP.connect(ms);ms.connect(bgmRev);
