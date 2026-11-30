@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.15';
+const VER='0.10.16';
 const CHANGES=[
+  ['0.10.16','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、スマホのスピーカーでも聞こえるように響きを足しました']],
   ['0.10.15','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、聞こえる大きさに調整しました']],
   ['0.10.14','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を小さくし、重力波の「ブーン」に近い音にしました。タイトル画面では鳴りません']],
   ['0.10.13','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、もっと大きくはっきり響くようにしました']],
@@ -620,9 +621,9 @@ const S={
   wave(){if(!ac)return;const t=S.now(),o=ac.createOscillator(),g=ac.createGain();
     o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(38,t+1.2);
     o.connect(g);g.connect(sfxBus);env(g,t,0.18,0.05,1.2);o.start(t);o.stop(t+1.4)},
-  sink(wide){if(!ac)return;const n=ac.currentTime;if(n-lastSinkSnd<1.6)return;lastSinkSnd=n;   // 重力波の「ブーン」に近い澄んだ低い音。少しだけ1オクターブ上を重ねてスマホでも聞こえるように
-    const t=S.now(),d=wide?2.2:1.7,g=ac.createGain();g.connect(sfxBus);env(g,t,wide?0.11:0.1,0.08,d);
-    [[1,1],[2,0.3]].forEach(([r,v])=>{const o=ac.createOscillator(),og=ac.createGain();og.gain.value=v;
+  sink(wide){if(!ac)return;const n=ac.currentTime;if(n-lastSinkSnd<1.6)return;lastSinkSnd=n;   // 澄んだ低い音が沈んでいく。スマホのスピーカーは300Hzより下がほぼ鳴らないので、倍音を重ねて聞こえるように
+    const t=S.now(),d=wide?2.2:1.7,g=ac.createGain();g.connect(sfxBus);env(g,t,wide?0.12:0.105,0.08,d);
+    [[1,1],[2,0.4],[3,0.3],[4,0.3],[5,0.2],[6,0.12]].forEach(([r,v])=>{const o=ac.createOscillator(),og=ac.createGain();og.gain.value=v;
       o.frequency.setValueAtTime((wide?90:100)*r,t);o.frequency.exponentialRampToValueAtTime((wide?45:50)*r,t+d);o.connect(og);og.connect(g);o.start(t);o.stop(t+d+0.2)})}
 };
 
