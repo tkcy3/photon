@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.3';
+const VER='0.10.4';
 const CHANGES=[
+  ['0.10.4','2026-11-30',['🎻 宇宙ひも：ちぎれた輪が縮みきった瞬間に、その中心がつぶれて暗黒の穴になるようにしました（これまでは輪がはじけて消えたあとでした）。穴ができると同時に輪がはじけます']],
   ['0.10.3','2026-11-30',['🕸 重力のゆがみがわかる方眼の線を、動いているときも止まっているときも一段濃くしました']],
   ['0.10.2','2026-11-30',['🔭 止まったときの「未来の軌道」を、画面の中のすべての弾に出すようにしました（これまでは近くの弾だけ）。遠い弾ほど薄く表示します']],
   ['0.10.1','2026-11-30',['🌌 背景の天の川も、暗黒物質や重力源のまわりで重力レンズによってゆがむようにしました']],
@@ -829,7 +830,7 @@ function spawnMass(o){
     ?{gm:2.0e6*g,soft:64,core:12,lensE:30,warp:4200,ws:110,kind:'wide'}
     :{gm:0.8e6*g,soft:22,core:7,lensE:14,warp:2600,ws:52,kind:'tight'};
   Object.assign(m,{x,y,vy:16,t:rnd(0,9),a:0,boss:o.boss?1:0},
-    o.boss?{T0:0.3,T1:0.6,T2:rnd(2,3),T3:1.5}:{T0:0.8,T1:1.4,T2:rnd(3,6),T3:2});
+    o.boss?{T0:o.T0||0.3,T1:o.T1||0.6,T2:rnd(2,3),T3:1.5}:{T0:0.8,T1:1.4,T2:rnd(3,6),T3:2});
   masses.push(m);return m;
 }
 /* 穴の深さ 0〜1: かすかにたわむ(T0) → 沈み込む(T1) → 保つ(T2) → 元に戻る(T3) */
@@ -1076,7 +1077,8 @@ NB_K.string={
     if(!b.enter)b.y=b.ty+Math.sin(sw*0.17)*H*0.08*e;
     const lim=W*0.46/Math.cos(b.ang);
     for(const q of b.kk){q.u+=q.v*dt;if(q.u>lim){q.u=lim;q.v=-Math.abs(q.v)}if(q.u<-lim){q.u=-lim;q.v=Math.abs(q.v)}}
-    for(let i=b.lps.length-1;i>=0;i--){const L=b.lps[i];L.t+=dt;L.y+=L.vy*dt;L.x+=Math.sin(L.t*1.3+L.id)*14*dt;if(L.t>5){if(!b.dex&&(b.st||1)>=2&&masses.length<3&&L.y>20&&L.y<H*0.8)spawnMass({x:L.x,y:L.y,kind:'tight',boss:1});b.lps.splice(i,1)}}   // ちぎれた輪は、ふるえながら縮んでいく。第2段階からは、つぶれて暗黒の穴になる
+    for(let i=b.lps.length-1;i>=0;i--){const L=b.lps[i];L.t+=dt;L.y+=L.vy*dt;L.x+=Math.sin(L.t*1.3+L.id)*14*dt;if(!L.h&&L.t>3.2){L.h=1;if(!b.dex&&(b.st||1)>=2&&masses.length<3&&L.y>20&&L.y<H*0.8&&spawnMass({x:L.x,y:L.y,kind:'tight',boss:1,T0:0.12,T1:0.45}))ringFx(L.x,L.y,34,[180,120,255],0.45)}
+      if(L.t>5)b.lps.splice(i,1)}   // ちぎれた輪は、ふるえながら縮んでいく。第2段階からは、縮みきった瞬間に中心がつぶれて暗黒の穴になり、輪がはじける
     if(b.wp&&player){const w=b.wp;w.u+=w.d*300*dt;   // ひもを走る波: 通ったところから順に、あなたの側へ弾がはじき出される
       if(Math.abs(w.u-w.last)>=24){w.last=w.u;const[tx,ty,nx,ny]=this.ax(b),pd=(player.x-b.x)*nx+(player.y-b.y)*ny,sg=pd>0?1:-1;
         fire(b.x+tx*w.u,b.y+ty*w.u,Math.atan2(ny*sg,nx*sg),(88+loop*3)*sm(),1)}
