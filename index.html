@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.20';
+const VER='0.10.21';
 const CHANGES=[
+  ['0.10.21','2026-11-30',['🔊 小さく深い穴は低く鋭く鳴ってぐっと沈む凶暴な音に、大きく浅い穴はおだやかな音にしました']],
   ['0.10.20','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、重力源が現れるときの鐘を小さくしたような音に変えました']],
   ['0.10.19','2026-11-30',['🔊 BGMは沈めず元のままに。そのぶん暗黒物質の穴の「ズーン…」をさらに大きく、響きを強くしました']],
   ['0.10.18','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」をもっと大きく。BGMもより深く沈みます']],
@@ -626,11 +627,13 @@ const S={
     o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(38,t+1.2);
     o.connect(g);g.connect(sfxBus);env(g,t,0.18,0.05,1.2);o.start(t);o.stop(t+1.4)},
   sink(wide){if(!ac)return;const n=ac.currentTime;if(n-lastSinkSnd<1.6)return;lastSinkSnd=n;   // 重力源の登場の鐘(gong)の小さい版。少し沈みながら消える
-    // スマホのスピーカーでも聞こえるよう、鐘の上の響き(6.9・8.6倍)を足し、上の響きを少し強めている。全体の大きさは登場の鐘より小さい
-    const t=S.now(),b=wide?55:62,d=wide?3:2.4,R=[1,2.41,3.86,5.3,6.9,8.6],Wt=[1,0.5,0.5,0.5,0.4,0.3];
+    // 小さく深い穴は凶暴に: 低く、鋭く鳴って、ぐっと沈む。大きく浅い穴はおだやかに: 少し高く、ふくらむように鳴って、ゆっくり消える
+    // スマホのスピーカーでも聞こえるよう、鐘の上の響き(6.9・8.6倍)を足している。全体の大きさは登場の鐘より小さい
+    const t=S.now(),b=wide?60:46,d=wide?3.2:2.2,sag=wide?0.9:0.72,at=wide?0.07:0.012,G=wide?0.17:0.19,
+      R=[1,2.41,3.86,5.3,6.9,8.6],Wt=wide?[1,0.5,0.45,0.4,0.3,0.2]:[1,0.55,0.6,0.6,0.5,0.4];
     for(let i=0;i<R.length;i++){const o=ac.createOscillator(),g=ac.createGain();
-      o.frequency.setValueAtTime(b*R[i],t);o.frequency.exponentialRampToValueAtTime(b*R[i]*0.85,t+d);
-      o.connect(g);g.connect(sfxBus);env(g,t,0.18*Wt[i],0.02,d*(1-i*0.1));o.start(t);o.stop(t+d+0.4)}}
+      o.frequency.setValueAtTime(b*R[i],t);o.frequency.exponentialRampToValueAtTime(b*R[i]*sag,t+d*(wide?1:0.6));
+      o.connect(g);g.connect(sfxBus);env(g,t,G*Wt[i],at,d*(1-i*0.1));o.start(t);o.stop(t+d+0.4)}}
 };
 
 /* 和音進行: 通常は浮遊感のある進行、重力源の出現中は少し暗く */
