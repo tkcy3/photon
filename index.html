@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.8';
+const VER='0.10.9';
 const CHANGES=[
+  ['0.10.9','2026-11-30',['☄ 流れ星を控えめに。明るさを1/3に、速さを2/3にしました','☄ 流れ星は上からだけでなく、あらゆる向きから流れるようにしました（宇宙空間なので）']],
   ['0.10.8','2026-11-30',['🌌 天の川の重力レンズで、円のふちに黒い縁が出ていたのを直しました','🕳 タイトル画面の暗黒物質も、ときどき現れて沈み込み、しばらくして元に戻るようにしました','☄ ときどき流れ星が流れます。背景の一部なので方眼や弾より奥に細く長い尾で描かれ、重力源のそばでは道すじが重力レンズで曲がって見えます（当たり判定はありません）']],
   ['0.10.7','2026-11-30',['🎬 リプレイ：途中で更新が入ってから「続きから」で再開した観測も、最初から最後までつながるようにしました（これまでは更新前の部分が残らず、途中の深さからしか見られませんでした）']],
   ['0.10.6','2026-11-30',['🔴 赤い点の繭（前半）を手ごわくしました。速さのちがう2枚のガスの殻が重なり、繭から漏れる熱がゆっくり回る渦の腕になって広がります','🔵 晴れたあと（クエーサー）をパルサーと見分けやすくしました。ジェットはくるくる回らず、軸がゆっくり首を振るだけ。弾は光の筋ではなく、青白い光の塊が連なって飛びます。降着円盤も大きく、内側ほど熱く白く光ります']],
@@ -1325,8 +1326,9 @@ const SHOOT={list:[],next:3};
 function shootStep(dt,title){
   SHOOT.next-=dt;
   if(SHOOT.next<=0){SHOOT.next=title?vrnd(5,11):vrnd(14,32);
-    const fromL=Math.random()<0.5,a=(fromL?vrnd(0.35,0.9):Math.PI-vrnd(0.35,0.9)),v=vrnd(480,700);
-    SHOOT.list.push({x:fromL?vrnd(-40,W*0.5):vrnd(W*0.5,W+40),y:vrnd(-30,H*0.35),vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,life:vrnd(0.9,1.5),L:vrnd(90,150)})}
+    // 宇宙空間なので、どの向きからも来る。画面のどこかを通る道すじを決めて、その手前から流す
+    const a=vrnd(0,TAU),v=vrnd(320,467),life=vrnd(1.35,2.25),cx=W*vrnd(0.15,0.85),cy=H*vrnd(0.1,0.9),h=v*life*0.45;
+    SHOOT.list.push({x:cx-Math.cos(a)*h,y:cy-Math.sin(a)*h,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:0,life,L:vrnd(90,150)})}
   for(let i=SHOOT.list.length-1;i>=0;i--){const s=SHOOT.list[i];s.t+=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;if(s.t>s.life)SHOOT.list.splice(i,1)}
 }
 function lensPt(x,y,lens){for(const w of lens){const dx=x-w.x,dy=y-w.y,b=Math.hypot(dx,dy)+0.001;if(b<w.lensE*14){const r1=(b+Math.sqrt(b*b+4*w.lensE*w.lensE))/2;x=w.x+dx/b*r1;y=w.y+dy/b*r1}}return[x,y]}
@@ -1336,9 +1338,9 @@ function drawShooting(lens){
   for(const s of SHOOT.list){
     const k=s.t/s.life,fade=Math.min(1,k*5)*Math.min(1,(1-k)*3),sp=Math.hypot(s.vx,s.vy),ux=s.vx/sp,uy=s.vy/sp,N=16;
     let prev=lensPt(s.x,s.y,lens);
-    for(let n=1;n<=N;n++){const d=s.L*n/N,p=lensPt(s.x-ux*d,s.y-uy*d,lens),a=fade*0.75*(1-n/N);
+    for(let n=1;n<=N;n++){const d=s.L*n/N,p=lensPt(s.x-ux*d,s.y-uy*d,lens),a=fade*0.25*(1-n/N);
       ctx.strokeStyle='rgba(225,235,255,'+a+')';ctx.lineWidth=1.4*(1-n/N)+0.3;ctx.beginPath();ctx.moveTo(prev[0],prev[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();prev=p}
-    const h=lensPt(s.x,s.y,lens);ctx.fillStyle='rgba(245,248,255,'+(0.85*fade)+')';ctx.beginPath();ctx.arc(h[0],h[1],1.3,0,TAU);ctx.fill();
+    const h=lensPt(s.x,s.y,lens);ctx.fillStyle='rgba(245,248,255,'+(0.28*fade)+')';ctx.beginPath();ctx.arc(h[0],h[1],1.3,0,TAU);ctx.fill();
   }
 }
 
