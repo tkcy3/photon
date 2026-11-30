@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.16';
+const VER='0.10.17';
 const CHANGES=[
+  ['0.10.17','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」がBGMに埋もれて聞こえていなかったのを直しました。鳴るあいだ、BGMが一瞬沈みます']],
   ['0.10.16','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、スマホのスピーカーでも聞こえるように響きを足しました']],
   ['0.10.15','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、聞こえる大きさに調整しました']],
   ['0.10.14','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を小さくし、重力波の「ブーン」に近い音にしました。タイトル画面では鳴りません']],
@@ -603,7 +604,7 @@ function boom(t,big){
   o.frequency.setValueAtTime(big?110:90,t);o.frequency.exponentialRampToValueAtTime(28,t+0.8);
   o.connect(g2);g2.connect(sfxBus);env(g2,t,0.4,0.005,0.9);o.start(t);o.stop(t+1);
 }
-let lastSinkSnd=-9,lastHitSnd=0,lastGrazeSnd=0,lastMoteSnd=0;
+let musDuck=null,lastSinkSnd=-9,lastHitSnd=0,lastGrazeSnd=0,lastMoteSnd=0;
 const S={
   now(){return ac?ac.currentTime+0.012:0},
   hit(){if(!ac)return;const n=ac.currentTime;if(n-lastHitSnd<0.075)return;lastHitSnd=n;
@@ -623,6 +624,7 @@ const S={
     o.connect(g);g.connect(sfxBus);env(g,t,0.18,0.05,1.2);o.start(t);o.stop(t+1.4)},
   sink(wide){if(!ac)return;const n=ac.currentTime;if(n-lastSinkSnd<1.6)return;lastSinkSnd=n;   // 澄んだ低い音が沈んでいく。スマホのスピーカーは300Hzより下がほぼ鳴らないので、倍音を重ねて聞こえるように
     const t=S.now(),d=wide?2.2:1.7,g=ac.createGain();g.connect(sfxBus);env(g,t,wide?0.12:0.105,0.08,d);
+    if(musDuck){const dg=musDuck.gain;dg.cancelScheduledValues(t);dg.setValueAtTime(dg.value,t);dg.linearRampToValueAtTime(0.35,t+0.18);dg.setTargetAtTime(1,t+0.7,0.55)}   // 鳴っているあいだBGMが沈む(遊んでいるときはBGMに埋もれて聞こえなかった)
     [[1,1],[2,0.4],[3,0.3],[4,0.3],[5,0.2],[6,0.12]].forEach(([r,v])=>{const o=ac.createOscillator(),og=ac.createGain();og.gain.value=v;
       o.frequency.setValueAtTime((wide?90:100)*r,t);o.frequency.exponentialRampToValueAtTime((wide?45:50)*r,t+d);o.connect(og);og.connect(g);o.start(t);o.stop(t+d+0.2)})}
 };
@@ -2065,7 +2067,7 @@ function initAudio(){
   master.connect(comp);comp.connect(ac.destination);
   reverb=ac.createConvolver();reverb.buffer=makeIR(3.4);
   const rv=ac.createGain();rv.gain.value=0.5;reverb.connect(rv);rv.connect(master);
-  bgmGain=ac.createGain();bgmGain.gain.value=0;bgmGain.connect(master);
+  bgmGain=ac.createGain();bgmGain.gain.value=0;musDuck=ac.createGain();musDuck.gain.value=1;bgmGain.connect(musDuck);musDuck.connect(master);   // musDuck: 穴が沈むとき、BGMを一瞬引いて「ズーン」を聞かせる
   bgmRev=ac.createGain();bgmRev.gain.value=0;bgmRev.connect(reverb);
   musicBus=ac.createGain();musicBus.gain.value=0;
   musicLP=ac.createBiquadFilter();musicLP.type='lowpass';musicLP.frequency.value=8000;musicLP.Q.value=0.6;
