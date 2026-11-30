@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.10.6';
+const VER='0.10.7';
 const CHANGES=[
+  ['0.10.7','2026-11-30',['🎬 リプレイ：途中で更新が入ってから「続きから」で再開した観測も、最初から最後までつながるようにしました（これまでは更新前の部分が残らず、途中の深さからしか見られませんでした）']],
   ['0.10.6','2026-11-30',['🔴 赤い点の繭（前半）を手ごわくしました。速さのちがう2枚のガスの殻が重なり、繭から漏れる熱がゆっくり回る渦の腕になって広がります','🔵 晴れたあと（クエーサー）をパルサーと見分けやすくしました。ジェットはくるくる回らず、軸がゆっくり首を振るだけ。弾は光の筋ではなく、青白い光の塊が連なって飛びます。降着円盤も大きく、内側ほど熱く白く光ります']],
   ['0.10.5','2026-11-30',['🫧 偽の真空：泡の中のほうが危なくなりました。泡ができたらすぐ、1小節ごとに暗黒の穴が湧き（あなたから少し離れたところ）、何もないところから粒子が対になって生まれて反対向きに飛びます']],
   ['0.10.4','2026-11-30',['🎻 宇宙ひも：ちぎれた輪が縮みきった瞬間に、その中心がつぶれて暗黒の穴になるようにしました（これまでは輪がはじけて消えたあとでした）。穴ができると同時に輪がはじけます']],
@@ -2651,7 +2652,7 @@ function loadState(s0){
 /* ---- 記録 ---- */
 function recNew(){
   const c=8192;
-  RC={v:1,ver:VER,date:Date.now(),n:0,cap:c,x:new Int16Array(c),y:new Int16Array(c),d:new Float32Array(c),s:new Uint16Array(c),r:new Uint8Array(c),cps:[],stop:0,lx:NaN,ly:NaN,want:0,pend:false,saveT:0};
+  RC={v:1,ver:VER,vers:[VER],date:Date.now(),n:0,cap:c,x:new Int16Array(c),y:new Int16Array(c),d:new Float32Array(c),s:new Uint16Array(c),r:new Uint8Array(c),cps:[],stop:0,lx:NaN,ly:NaN,want:0,pend:false,saveT:0};
   recCP('s');
 }
 function recGrow(){
@@ -2670,7 +2671,7 @@ function rcMark(k){if(RC&&!RP)RC.want=k}
 function recCP(k){if(!RC||RP)return;try{RC.cps.push({fi:RC.n,k,depth:loop+1,boss:boss?boss.kind:null,wt:worldT,st:snapState()})}catch(e){console.error(e);RC=null}}
 function recPack(){
   const n=RC.n;
-  return{v:1,ver:RC.ver,date:RC.date,n,x:RC.x.slice(0,n),y:RC.y.slice(0,n),d:RC.d.slice(0,n),s:RC.s.slice(0,n),r:RC.r.slice(0,n),cps:RC.cps,score,depth:loop+1,sec:G?G.sec:0};
+  return{v:1,ver:RC.ver,vers:RC.vers,date:RC.date,n,x:RC.x.slice(0,n),y:RC.y.slice(0,n),d:RC.d.slice(0,n),s:RC.s.slice(0,n),r:RC.r.slice(0,n),cps:RC.cps,score,depth:loop+1,sec:G?G.sec:0};
 }
 /* 途中の観測と一緒に、ここまでの記録も残す(「続きから」でつなげる) */
 function recSave(periodic){
@@ -2684,10 +2685,10 @@ function recResume(){
   recNew();RC.cps[0].k='c';RC.pend=true;
   RDB.get('cur').then(o=>{
     if(!RC||!RC.pend)return;RC.pend=false;
-    if(!o||o.v!==1||o.ver!==VER||!o.n)return;
+    if(!o||o.v!==1||!o.n)return;   // 版が変わっていてもつなぐ(中間地点ごとに合わせなおすので、ずれても次の深さ・ボスの登場までで止まる)
     const m=o.n,n=RC.n,c=Math.max(8192,1<<Math.ceil(Math.log2(m+n+1))),cat=(A,B,T)=>{const z=new T(c);z.set(A);z.set(B.subarray(0,n),m);return z};
     RC.x=cat(o.x,RC.x,Int16Array);RC.y=cat(o.y,RC.y,Int16Array);RC.d=cat(o.d,RC.d,Float32Array);RC.s=cat(o.s,RC.s,Uint16Array);RC.r=cat(o.r||new Uint8Array(m).fill(67),RC.r,Uint8Array);RC.cap=c;RC.n=m+n;
-    RC.cps=o.cps.concat(RC.cps.map(p=>Object.assign(p,{fi:p.fi+m})));RC.date=o.date;
+    RC.cps=o.cps.concat(RC.cps.map(p=>Object.assign(p,{fi:p.fi+m})));RC.date=o.date;RC.vers=[...new Set((o.vers||[o.ver]).concat(RC.vers))];
   }).catch(()=>{if(RC)RC.pend=false});
 }
 /* 観測が終わったら、点数の高い3回ぶんだけ残す */
@@ -2840,7 +2841,7 @@ function rpList(){
 }
 function rpScenes(r,id){
   const chips=r.cps.map((c,i)=>({c,i})).filter(o=>o.c.k==='s'||o.c.k==='d'||o.c.k==='b'||(o.c.k==='c'&&o.i===0));
-  const old=r.ver!==VER?`<p class="small" style="color:#ffd9a0">前の版(v${r.ver})の記録です。途中で少しずれることがあります</p>`:'';
+  const vs=(r.vers||[r.ver]).filter(v=>v!==VER),old=vs.length?`<p class="small" style="color:#ffd9a0">前の版(v${vs.join('・v')})で遊んだ部分があります。その部分は少しずれることがあります</p>`:'';
   open(`<div class="chl">REPLAY</div><h2>どこから見る？</h2><p class="small">点数 ${r.score.toLocaleString()} ・ 深さ ${r.depth}</p>${old}
     <div class="rpChips">${chips.map(o=>`<button data-i="${o.i}" class="${o.c.k==='b'?'b':''}">${o.c.k==='b'?'⚠ '+BOSS_INFO[o.c.boss].name:'深さ '+o.c.depth}</button>`).join('')}</div>
     <button class="btn" id="rpBk">もどる</button>`);
