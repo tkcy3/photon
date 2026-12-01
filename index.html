@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.12.0';
+const VER='0.13.0';
 const CHANGES=[
+  ['0.13.0','2026-12-01',['⚛ 弾に当たったときの表現を作り直しました。当たると、光を放っていた電子がはじき飛ばされ、あなたはむき出しの核（イオン）になります。核はとても小さいので弾はすり抜けますが、光は放てません（撃てません）','⚛ 残機は「まだ捕まえられる電子」です（右上の点）。核は電子をひとつ引き寄せて捕まえ、電子は高い準位から1段ずつ落ちながら光り、元より1つ低い準位で止まって、また撃てるようになります。電子が飛んでくるのは宇宙の時間なので、動いているあいだだけ近づいてきます','⚛ 最後の電子を失うと、核だけが残り、その光がゆっくり消えて観測が終わります']],
   ['0.12.0','2026-12-01',['🎵 深さごとの曲の調を「5度下」へ移すようにしました。ボス戦の調が次の深さの調の平行調になり、ひと続きの曲としてつながります。深さが進んでも曲が低くこもらなくなりました','🎵 重力源を倒したあとのつなぎを静かにし（和音とのばしたベースと鐘ひとつ）、次の深さの曲はていねいに始まるようにしました（鐘 → ベース → 太鼓 → ハイハットと1小節ずつ）。曲は4小節のまとまりの頭から始まります','🔇 和音が切りかわる直前に一瞬音が消えることがあったのを直しました','🥁 重力源ごとのセッションを、攻撃を撃ったその瞬間に鳴るようにしました。マグネター＝裏拍の電気の弾、連星＝2つの星が交互に撃つ（撃った星の側から「ピン」「ポン」）、ブラックホール＝光の輪とジェット、ワームホール＝先に出た弾が戻ってくる瞬間に逆再生の音が切れる、赤い点＝ガスを吐き出すたびに繭が脈打つ「ドクン」→ ジェットのこぶ、偽の真空＝粒子が対で生まれる瞬間に「ポコッ」']],
   ['0.11.5','2026-12-01',['🎧 重力源を倒したあとのつなぎを、DJのようにしました。倒しても小節の終わりまでボス戦の曲をそのまま鳴らし、そこから3小節かけてこもらせ・薄くしながら遠ざけます（太鼓は鳴りつづけます）。その上に鐘が降りてきて次の調へ移り、次の深さの1拍目で新しい曲の太鼓とベースに入れかわります']],
   ['0.11.4','2026-11-30',['🎨 アイコンを直しました。原子の「O」の線の太さや電子の大きさをタイトルのロゴと同じ比率にそろえ、天の川からゲームにはない星の点をなくしました']],
@@ -1652,16 +1653,45 @@ function onStep(i,ago){
 function addScore(v){
   score+=v;
   if(score>=nextExtend){nextExtend=extNext(nextExtend);
-    if(lives<3){lives++;S.power();setBanner('残機が増えた','光は、まだ尽きない')}}
+    if(lives<3){lives++;S.power();setBanner('電子をひとつ捕まえた','光は、まだ尽きない')}}
   achScore();
 }
-function playerHit(){
-  lastPow=power;lives--;player.inv=2.6;flash=0.8;grazeCombo=0;G.hits++;G.bossHit++;G.nearHor=0;
-  S.hurt();vib(lives<=0?[80,60,160]:120);spark(player.x,player.y,50,[140,210,255],260);ringFx(player.x,player.y,180,[140,210,255],0.9);
+/* 被弾 = 電離。強い粒子(敵弾)が当たると、光を放っていた電子がはじき飛ばされ、原子はむき出しの核(イオン)になる。
+   核はとても小さいので弾はすり抜け(無敵)、光を放てない(撃てない)。
+   残機 = まだ捕まえられる電子。核は電子をひとつ引き寄せて捕まえ(再結合)、電子は高い準位から順に落ちながら光り、元より1つ低い準位で止まる。
+   捕まえる電子がもうなければ、光を失ったまま観測が終わる。電子が飛んでくるのは宇宙の時間なので、止まっていれば止まったまま */
+function playerHit(hb){
+  lastPow=power;lives--;flash=0.8;grazeCombo=0;G.hits++;G.bossHit++;G.nearHor=0;
+  S.hurt();vib(lives<=0?[80,60,160]:120);ringFx(player.x,player.y,180,[140,210,255],0.9);
+  // はじき飛ばされる電子(当たった弾の進む向きへ)と、散る確率の雲
+  const ea=hb&&(hb.vx||hb.vy)?Math.atan2(hb.vy,hb.vx):-Math.PI/2;
+  for(let i=0;i<5;i++)parts.push({k:2,x:player.x,y:player.y,vx:Math.cos(ea)*(620-i*70),vy:Math.sin(ea)*(620-i*70),life:0,max:0.9,c:[255,245,220]});
+  spark(player.x,player.y,40,[140,210,255],220);
   for(const b of bullets)if(parts.length<700)parts.push({k:0,x:b.x,y:b.y,vx:0,vy:0,life:0,max:0.5,c:[255,240,220]});
   bullets.length=0;
   power=Math.max(1,power-1);powerXP=LV[power-1];
-  if(lives<=0){ringFx(player.x,player.y,W,[255,255,255],1.4);gameOver('over')}
+  if(lives<=0){ringFx(player.x,player.y,W,[255,255,255],1.4);player.ion={ph:9,t:0};gameOver('over');return}
+  // 次の電子は、画面右上の残りの電子の場所から飛んでくる
+  player.ion={ph:0,t:0,ex:W-18-(lives-1)*15,ey:SAT+66,evx:0,evy:0,lv:7};player.inv=99;
+}
+function ionStep(dt){   // むき出しの核 → 電子を捕まえる → 準位を落ちながら光る → 元に戻る
+  const I=player.ion;if(!I||I.ph===9)return;I.t+=dt;
+  if(I.ph===0){
+    if(I.t<0.3)return;   // はじき飛ばされた直後は、核だけ
+    const dx=player.x-I.ex,dy=player.y-I.ey,r=Math.hypot(dx,dy)+0.01,sp=150+420*Math.min(1,(I.t-0.3)/1.1);
+    const k=Math.min(1,dt*5);I.evx+=(dx/r*sp-I.evx)*k;I.evy+=(dy/r*sp-I.evy)*k;   // 核の電気に引かれて、曲がりながら近づく
+    I.ex+=I.evx*dt;I.ey+=I.evy*dt;
+    if(Math.hypot(player.x-I.ex,player.y-I.ey)<10){I.ph=1;I.t=0;I.lv=7;ionDrop(7)}
+  }else if(I.ph===1){
+    while(I.lv>power&&I.t>=0.13){I.t-=0.13;I.lv--;ionDrop(I.lv)}   // 高い準位から1段ずつ落ちて、その色の光を放つ
+    if(I.lv<=power&&I.t>=0.2){player.ion=null;player.inv=0.8}
+  }
+}
+function ionDrop(lv){   // 準位を1段落ちるときの光(見た目と音だけ)
+  const c=SPEC[Math.min(SPEC.length-1,lv-1)];
+  parts.push({k:1,x:player.x,y:player.y,r:0,r1:26+lv*6,life:0,max:0.5,c});
+  for(let i=0;i<4;i++){const a=lv*0.7+i*TAU/4;parts.push({k:2,x:player.x,y:player.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170,life:0,max:0.45,c})}
+  if(ac&&SET.sound){const p=curChord.p.slice().sort((a,b)=>a-b);bell(p[(lv-1)%p.length]+24+Math.floor((lv-1)/p.length)*12,S.now(),0.28,sfxBus,1.2)}
 }
 
 /* ---------- 入力(ドラッグ量に追従・指の位置へはワープしない) ---------- */
@@ -1750,13 +1780,13 @@ function sim(dt){
   worldT+=dt;
   if(dt>0)buildWells();
   BXc=(boss&&!boss.dead&&!boss.enter&&NB_K[boss.kind])||null;
-  player.inv=Math.max(0,player.inv-dt);
+  player.inv=Math.max(0,player.inv-dt);ionStep(dt);
   gravAt(player.x,player.y);
   player.x=clamp(player.x+GX*0.175*dt,8,W-8);player.y=clamp(player.y+GY*0.175*dt,46,H-16);
   if(boss&&!boss.dead&&boss.kind==='hole'&&player.inv<=0){const d=Math.hypot(player.x-boss.x,player.y-boss.y);if(d<22*1.9)G.nearHor=1;else if(G.nearHor&&d>22*4){G.nearHor=0;achGive('hor')}}
   if(GABS&&player.inv<=0){playerHit();if(state!=='play')return}
   // 自機ショット(光子)
-  fireAcc+=dt;
+  fireAcc+=player.ion?0:dt;   // むき出しの核は光を放てない
   while(fireAcc>1/14){
     fireAcc-=1/14;
     const n=STREAMS[power-1];
@@ -1845,7 +1875,7 @@ function collide(){
   for(const b of bullets){
     if(b.life>21)continue;   // 崩壊しかけの弾は、もう当たらない
     const dx=b.x-px,dy=b.y-py,d2=dx*dx+dy*dy,hr=SIZES[b.s]*0.72+2.3;
-    if(d2<hr*hr&&player.inv<=0){playerHit();return}
+    if(d2<hr*hr&&player.inv<=0){playerHit(b);return}
     if(!b.g&&d2<(hr+14)*(hr+14)){
       b.g=true;grazeCombo++;grazeTotal++;grazeTimer=2;addScore(30*(loop+1));S.graze(grazeCombo);tip('graze');achGraze();
       if(parts.length<700)parts.push({k:0,x:(b.x+px)/2,y:(b.y+py)/2,vx:vrnd(-40,40),vy:vrnd(-40,40),life:0,max:0.4,c:[200,230,255]});
@@ -2105,8 +2135,24 @@ function drawPredictions(stop){
   }
   ctx.setLineDash([]);
 }
+function drawIon(p){   // むき出しの核と、引き寄せられてくる電子 / 準位を落ちていく電子
+  const I=p.ion;ctx.globalCompositeOperation='lighter';
+  const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,9);g.addColorStop(0,'rgba(255,170,170,0.55)');g.addColorStop(1,'rgba(255,120,120,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,9,0,TAU);ctx.fill();
+  if(I.ph===0&&I.t>=0.3){
+    ctx.strokeStyle='rgba(255,245,220,0.35)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(I.ex,I.ey);ctx.lineTo(I.ex-I.evx*0.06,I.ey-I.evy*0.06);ctx.stroke();
+    const eg=ctx.createRadialGradient(I.ex,I.ey,0,I.ex,I.ey,8);eg.addColorStop(0,'rgba(255,250,235,1)');eg.addColorStop(0.3,'rgba(180,220,255,0.6)');eg.addColorStop(1,'rgba(140,200,255,0)');
+    ctx.fillStyle=eg;ctx.beginPath();ctx.arc(I.ex,I.ey,8,0,TAU);ctx.fill();
+  }else if(I.ph===1){
+    for(let k=1;k<=I.lv;k++){const r=5+k*2.6,c=SPEC[Math.min(SPEC.length-1,k-1)];ctx.strokeStyle='rgba('+c.join(',')+','+(k===I.lv?0.8:0.2)+')';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,r,0,TAU);ctx.stroke()}
+    const ea=worldT*9,er=5+I.lv*2.6;ctx.fillStyle='rgba(255,245,220,0.95)';ctx.beginPath();ctx.arc(p.x+Math.cos(ea)*er,p.y+Math.sin(ea)*er,2,0,TAU);ctx.fill();
+  }
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(255,235,235,0.95)';ctx.beginPath();ctx.arc(p.x,p.y,1.8,0,TAU);ctx.fill();   // 核(電子がないので、点だけ)
+}
 function drawPlayer(){
-  const p=player,blink=p.inv>0&&Math.floor(realT*14)%2===0;
+  const p=player;if(p.ion){drawIon(p);return}
+  const blink=p.inv>0&&Math.floor(realT*14)%2===0;
   ctx.globalCompositeOperation='lighter';
   const tr=p.trail;
   if(tr.length>1){ctx.lineCap='round';for(let i=1;i<tr.length;i++){ctx.strokeStyle='rgba(120,200,255,'+(i/tr.length*0.35)+')';ctx.lineWidth=i/tr.length*4;ctx.beginPath();ctx.moveTo(tr[i-1].x,tr[i-1].y);ctx.lineTo(tr[i].x,tr[i].y);ctx.stroke()}}
@@ -2189,7 +2235,9 @@ function drawHUD(stop){
   ctx.textBaseline='alphabetic';const T=SAT;
   txt(score.toLocaleString(),14,T+28,19,'rgba(235,242,255,0.95)','left',800);
   txt('深さ '+(loop+1),14,T+47,12,'rgba(160,185,240,0.85)','left',500);
-  for(let i=0;i<Math.min(8,Math.max(0,lives));i++){const x=W-18-i*15,y=T+66;ctx.fillStyle='rgba(150,210,255,0.9)';ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+5,y);ctx.lineTo(x,y+6);ctx.lineTo(x-5,y);ctx.closePath();ctx.fill()}
+  {const nE=Math.min(8,Math.max(0,lives-(player&&player.ion&&player.ion.ph===0?1:0)));   // 残機 = まだ捕まえられる電子(飛んでいるあいだは1つ減って見える)
+   for(let i=0;i<nE;i++){const x=W-18-i*15,y=T+66;ctx.strokeStyle='rgba(150,210,255,0.45)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,5.5,0,TAU);ctx.stroke();
+     ctx.fillStyle='rgba(255,248,230,0.95)';ctx.beginPath();ctx.arc(x,y,2.3,0,TAU);ctx.fill()}}
   if(grazeCombo>=3)txt('かすり ×'+grazeCombo,W-14,T+90,12,'rgba(200,225,255,0.85)','right',500);
   if(boss&&!boss.dead&&!boss.enter){
     const w=W-28,r=clamp(boss.hp/boss.max,0,1),y=T+100;
@@ -2206,7 +2254,8 @@ function drawHUD(stop){
   ctx.fillStyle=lg;ctx.fillRect(14,by,96*clamp(tfH/1.6,0,1),3);
   // 励起準位
   const need=power<STREAMS.length?LV[power]:LV[power-1],prev=LV[power-1],pr=power<STREAMS.length?clamp((powerXP-prev)/(need-prev),0,1):1;
-  txt('パワー n='+power,W-14,by-8,12,'rgba(150,255,170,0.85)','right',500);
+  if(player&&player.ion&&player.ion.ph!==9)txt('電子なし',W-14,by-8,12,'rgba(255,170,170,0.85)','right',500);   // むき出しの核: 光を放てない
+  else txt('パワー n='+power,W-14,by-8,12,'rgba(150,255,170,0.85)','right',500);
   ctx.fillStyle='rgba(120,255,140,0.18)';ctx.fillRect(W-110,by,96,3);
   ctx.fillStyle='rgba(130,255,150,0.9)';ctx.fillRect(W-110,by,96*pr,3);
   if(stop>0.6){const a=(0.45+0.25*Math.sin(realT*2.4))*stop;txt('— 静止 —',W/2,by-30,13,'rgba(200,220,255,'+a+')','center',500)}
@@ -2565,7 +2614,7 @@ function hasCont(){const d=load(LS_SNAP,null);return!!(d&&d.player)}
 function restoreSnap(){
   const d=load(LS_SNAP,null);if(!d||!d.player)return false;
   const sx=W/(d.W||W),sy=H/(d.H||H);
-  player={x:d.player.x*sx,y:d.player.y*sy,inv:d.player.inv||0,trail:[],emit:0};
+  player={x:d.player.x*sx,y:d.player.y*sy,inv:Math.min(2.6,d.player.inv||0),trail:[],emit:0};   // 電子を待つあいだに閉じても、続きからは元の原子で
   shots=d.shots||[];bullets=d.bullets||[];enemies=d.enemies||[];motes=d.motes||[];masses=d.masses||[];gwaves=d.gwaves||[];boss=d.boss||null;parts=[];wells=[];
   score=d.score||0;lives=d.lives||1;power=d.power||1;powerXP=d.powerXP||0;loop=d.loop||0;grazeTotal=d.grazeTotal||0;worldT=d.worldT||0;
   stepPos=d.stepPos||0;stepIdx=d.stepIdx==null?-1:d.stepIdx;dirPhase=d.dirPhase||'waves';phaseBars=d.phaseBars||0;nextExtend=Math.max(EXT_AT(0),d.nextExtend||0);
@@ -2776,7 +2825,7 @@ function cruiseUpdate(dt){
    いちばん下まで落ちると、確率の雲がほどけて波になり、静かな和音だけが残る */
 let DEATH=null,lastPow=1;
 function deathStart(){
-  DEATH={t:0,x:player.x,y:player.y,n:Math.max(1,lastPow),k:0,pad:null,shown:false,ev:0,tf0:Math.max(0.35,Math.min(1,tfEff))};
+  DEATH={t:0,x:player.x,y:player.y,n:0,k:0,pad:null,shown:false,ev:0,tf0:Math.max(0.35,Math.min(1,tfEff))};   // 最後の電子がはじき飛ばされ、捕まえる電子はもうない(準位を落ちる光はない)
   DEATH.tEnd=0.7+DEATH.n*0.34;DEATH.tRes=DEATH.tEnd+2.8;
 }
 function deathStop(){if(!DEATH)return;if(DEATH.pad&&ac)softRelease(DEATH.pad,ac.currentTime);DEATH=null}
@@ -2800,18 +2849,13 @@ function deathUpdate(dt){
     if(ac){const t=S.now();D.pad=softPad(curChord.p.map(m=>m+12),t);if(SET.sound)scat(curChord.p[0]+12,t+0.1,0)}}
   if(!D.shown&&D.t>=D.tRes){D.shown=true;if(RP)rpEndPanel();else showResult()}
 }
-function drawDeath(){
-  const D=DEATH,x=D.x,y=D.y,lv=Math.max(1,D.n-D.k);
+function drawDeath(){   // むき出しの核だけが残り、その光がゆっくり消えていく
+  const D=DEATH,x=D.x,y=D.y,fall=Math.max(0,1-D.t/(D.tEnd+2.2));
   ctx.globalCompositeOperation='lighter';
-  const fall=D.t<D.tEnd?1:Math.max(0,1-(D.t-D.tEnd)/2.4);   // 雲がほどけて消えていく
-  const spread=D.t<D.tEnd?4:4+(D.t-D.tEnd)*60;
-  ctx.fillStyle='rgba(140,210,255,'+(0.55*fall)+')';
-  for(let i=0;i<60;i++){const g1=(Math.random()+Math.random()+Math.random()-1.5)*spread,g2=(Math.random()+Math.random()+Math.random()-1.5)*spread;ctx.fillRect(x+g1-0.7,y+g2-0.7,1.4,1.4)}
-  if(fall>0){
-    for(let k=1;k<=lv;k++){const r=5+k*2.6,c=SPEC[Math.min(SPEC.length-1,k-1)];ctx.strokeStyle='rgba('+c.join(',')+','+((k===lv?0.75:0.3)*fall)+')';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke()}
-    const ea=realT*2,er=5+lv*2.6;ctx.fillStyle='rgba(255,245,220,'+(0.95*fall)+')';ctx.beginPath();ctx.arc(x+Math.cos(ea)*er,y+Math.sin(ea)*er,1.9,0,TAU);ctx.fill();
-  }
+  const g=ctx.createRadialGradient(x,y,0,x,y,10);g.addColorStop(0,'rgba(255,170,170,'+(0.55*fall)+')');g.addColorStop(1,'rgba(255,120,120,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,10,0,TAU);ctx.fill();
   ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(255,235,235,'+(0.95*fall)+')';ctx.beginPath();ctx.arc(x,y,1.8,0,TAU);ctx.fill();
 }
 function drawDeathText(){
   const D=DEATH;if(!D||D.t<D.tEnd+0.3)return;
