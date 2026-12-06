@@ -68,7 +68,7 @@ body.onReplay #menuB,body.onReplay #tip{display:none}
 .stat b{font-variant-numeric:tabular-nums}
 .log{text-align:left;font-size:14px;color:#d6e0ea}
 .log ul{margin:2px 0;padding-left:1.2em}
-.chg h3{font-size:15px;margin:10px 0 4px;color:var(--gold);text-align:left}.chg details{margin:0 0 4px;text-align:left}.chg summary{font-size:14px;color:var(--sub);padding:8px 0;cursor:pointer}
+.chg h3{font-size:16px;margin:12px 0 4px;color:var(--gold);text-align:left}.chg details{margin:0 0 4px;text-align:left}.chg summary{font-size:15px;color:var(--sub);padding:8px 0;cursor:pointer}
 .chip{display:inline-block;padding:3px 10px;border-radius:10px;background:var(--btn);font-size:13px}
 .newb{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:8px;background:var(--gold);color:#141a3a;font-size:11px;font-weight:800;vertical-align:middle}
 .lk{background:none;border:0;color:var(--sub);font:500 13px var(--f);padding:2px 0;text-decoration:underline}
@@ -2571,9 +2571,10 @@ function verUnseen(){
   return true;
 }
 function showChangelog(back){
-  const top=CHANGES[0],days=[];CHANGES.slice(1).forEach(c=>{let g=days.find(x=>x.d===c[1]);if(!g){g={d:c[1],items:[]};days.push(g)}g.items=g.items.concat(c[2])});
+  // 6本共通の見せ方: 日付ごとにまとめ、いちばん新しい日はぜんぶ開いて、それより前の日はたたむ
+  const days=[];CHANGES.forEach(c=>{let g=days.find(x=>x.d===c[1]);if(!g){g={d:c[1],items:[]};days.push(g)}g.items=g.items.concat(c[2])});const top=days.shift();
   const ul=it=>`<ul>${it.map(x=>`<li>${x}</li>`).join('')}</ul>`,dt=d=>d.slice(5).replace('-','/');
-  open(`<h2>📋 更新内容</h2><p><span class="chip">v${VER}</span></p><div class="log chg"><h3>✨ ${dt(top[1])}</h3>${ul(top[2])}${days.map(g=>`<details><summary>${dt(g.d)}</summary>${ul(g.items)}</details>`).join('')}</div><button class="btn" id="uB">戻る</button>`);
+  open(`<h2>📋 更新内容</h2><p><span class="chip">v${VER}</span></p><div class="log chg"><h3>✨ ${dt(top.d)}</h3>${ul(top.items)}${days.map(g=>`<details><summary>${dt(g.d)}</summary>${ul(g.items)}</details>`).join('')}</div><button class="btn" id="uB">戻る</button>`);
   ST.seenVer=VER;store(LS_ST,ST);refreshTitle();
   $('#uB').onclick=back||close;
 }
