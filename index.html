@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.13.1';
+const VER='0.13.2';
 const CHANGES=[
+  ['0.13.2','2026-12-06',['🎵 メニュー（設定）ボタンのすぐ左に♪ボタンを置きました。1回押すとBGMだけ消え、もう1回で元の音量に戻ります（ポッドキャストなどを聞きながら遊ぶときに）']],
   ['0.13.1','2026-12-06',['🎵 BGMを、しゃろうさんへのリスペクトをこめて手直ししました。和音を9th・13thと切ない III7 の響きに、裏拍にエレピのつつき、テープの音のゆらぎ（ボス戦の和音も少し暗い響きに）','🎼 設定の「曲」で、元の曲にも切りかえられます']],
   ['0.13.0','2026-12-01',['⚛ 弾に当たったときの表現を作り直しました。当たると、光を放っていた電子がはじき飛ばされ、あなたはむき出しの核（イオン）になります。核はとても小さいので弾はすり抜けますが、光は放てません（撃てません）','⚛ 残機は「まだ捕まえられる電子」です（右上の点）。核は電子をひとつ引き寄せて捕まえ、電子は高い準位から1段ずつ落ちながら光り、元より1つ低い準位で止まって、また撃てるようになります。電子が飛んでくるのは宇宙の時間なので、動いているあいだだけ近づいてきます','⚛ 最後の電子を失うと、核だけが残り、その光がゆっくり消えて観測が終わります']],
   ['0.12.0','2026-12-01',['🎵 深さごとの曲の調を「5度下」へ移すようにしました。ボス戦の調が次の深さの調の平行調になり、ひと続きの曲としてつながります。深さが進んでも曲が低くこもらなくなりました','🎵 重力源を倒したあとのつなぎを静かにし（和音とのばしたベースと鐘ひとつ）、次の深さの曲はていねいに始まるようにしました（鐘 → ベース → 太鼓 → ハイハットと1小節ずつ）。曲は4小節のまとまりの頭から始まります','🔇 和音が切りかわる直前に一瞬音が消えることがあったのを直しました','🥁 重力源ごとのセッションを、攻撃を撃ったその瞬間に鳴るようにしました。マグネター＝裏拍の電気の弾、連星＝2つの星が交互に撃つ（撃った星の側から「ピン」「ポン」）、ブラックホール＝光の輪とジェット、ワームホール＝先に出た弾が戻ってくる瞬間に逆再生の音が切れる、赤い点＝ガスを吐き出すたびに繭が脈打つ「ドクン」→ ジェットのこぶ、偽の真空＝粒子が対で生まれる瞬間に「ポコッ」']],
@@ -2511,6 +2512,20 @@ function showMenu(){
     $('#qN').onclick=showMenu;$('#qY').onclick=()=>{close();gameOver('giveup')}};
 }
 $('#menuB').onclick=()=>{initAudio();showMenu()};
+const BGM1={on:()=>!!SET.bgm,toggle(){initAudio();if(SET.bgm){SET.bgmLast=SET.bgm;SET.bgm=0}else SET.bgm=SET.bgmLast||2;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol()},
+  place(mk){const m=document.getElementById('menuB');if(m)m.parentNode.insertBefore(mk('','position:absolute;right:54px;top:calc(4px + env(safe-area-inset-top,0px));width:48px;height:48px;border:0;border-radius:14px;background:transparent;color:var(--ink);opacity:.85;z-index:'+(getComputedStyle(m).zIndex==='auto'?'auto':getComputedStyle(m).zIndex),m,'grid'),m)}};
+/* ---------- BGMワンタップ(5本共通): メニュー・設定ボタンのすぐ左の♪。押すとBGMだけ消える／もう一度で戻る(音量は覚えておく) ---------- */
+(function(){
+  var NOTE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="sl" d="M3.5 3.5l17 17"/></svg>';
+  var st=document.createElement('style');st.textContent='.bgm1{align-items:center;justify-content:center}.bgm1 svg{display:block;pointer-events:none}.bgm1 .sl{display:none}.bgm1.off .sl{display:inline}.bgm1.off svg{opacity:.45}';document.head.appendChild(st);
+  // 隣のボタン(mirror)が隠れているときは一緒に隠れ、上下の位置もそろえる
+  function sync(){var on=BGM1.on();Array.prototype.forEach.call(document.querySelectorAll('.bgm1'),function(b){b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'BGMを消す':'BGMをつける');
+    var m=b._mirror;if(m){var cs=getComputedStyle(m);b.style.display=cs.display==='none'?'none':(b._disp||'');b.style.visibility=cs.visibility;if(b._ftop)b.style.top=m.offsetTop+'px';}});}
+  function mk(cls,css,mirror,disp,ftop){var b=document.createElement('button');b.type='button';b.className=(cls?cls+' ':'')+'bgm1';b.innerHTML=NOTE;if(css)b.style.cssText=css;
+    b._mirror=mirror||null;b._disp=disp||'';b._ftop=!!ftop;b.addEventListener('click',function(e){e.stopPropagation();BGM1.toggle();sync();});return b;}
+  BGM1.place(mk);sync();setInterval(sync,400);
+})();
+
 addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ov').classList.contains('on')){if(state==='play')close()}else showMenu()}});
 /* 設定: ほかのゲームと同じ並び(音 → 記録の送信 → 更新内容 → ホーム画面に追加 → 消去) */
 function showSettings(back){
