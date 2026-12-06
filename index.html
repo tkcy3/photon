@@ -312,8 +312,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.13.0';
+const VER='0.13.1';
 const CHANGES=[
+  ['0.13.1','2026-12-06',['🎵 BGMを、しゃろうさんへのリスペクトをこめて手直ししました。和音を9th・13thと切ない III7 の響きに、裏拍にエレピのつつき、テープの音のゆらぎ（ボス戦の和音も少し暗い響きに）','🎼 設定の「曲」で、元の曲にも切りかえられます']],
   ['0.13.0','2026-12-01',['⚛ 弾に当たったときの表現を作り直しました。当たると、光を放っていた電子がはじき飛ばされ、あなたはむき出しの核（イオン）になります。核はとても小さいので弾はすり抜けますが、光は放てません（撃てません）','⚛ 残機は「まだ捕まえられる電子」です（右上の点）。核は電子をひとつ引き寄せて捕まえ、電子は高い準位から1段ずつ落ちながら光り、元より1つ低い準位で止まって、また撃てるようになります。電子が飛んでくるのは宇宙の時間なので、動いているあいだだけ近づいてきます','⚛ 最後の電子を失うと、核だけが残り、その光がゆっくり消えて観測が終わります']],
   ['0.12.0','2026-12-01',['🎵 深さごとの曲の調を「5度下」へ移すようにしました。ボス戦の調が次の深さの調の平行調になり、ひと続きの曲としてつながります。深さが進んでも曲が低くこもらなくなりました','🎵 重力源を倒したあとのつなぎを静かにし（和音とのばしたベースと鐘ひとつ）、次の深さの曲はていねいに始まるようにしました（鐘 → ベース → 太鼓 → ハイハットと1小節ずつ）。曲は4小節のまとまりの頭から始まります','🔇 和音が切りかわる直前に一瞬音が消えることがあったのを直しました','🥁 重力源ごとのセッションを、攻撃を撃ったその瞬間に鳴るようにしました。マグネター＝裏拍の電気の弾、連星＝2つの星が交互に撃つ（撃った星の側から「ピン」「ポン」）、ブラックホール＝光の輪とジェット、ワームホール＝先に出た弾が戻ってくる瞬間に逆再生の音が切れる、赤い点＝ガスを吐き出すたびに繭が脈打つ「ドクン」→ ジェットのこぶ、偽の真空＝粒子が対で生まれる瞬間に「ポコッ」']],
   ['0.11.5','2026-12-01',['🎧 重力源を倒したあとのつなぎを、DJのようにしました。倒しても小節の終わりまでボス戦の曲をそのまま鳴らし、そこから3小節かけてこもらせ・薄くしながら遠ざけます（太鼓は鳴りつづけます）。その上に鐘が降りてきて次の調へ移り、次の深さの1拍目で新しい曲の太鼓とベースに入れかわります']],
@@ -645,9 +646,16 @@ const S={
       o.connect(g);g.connect(sfxBus);env(g,t,G*Wt[i],at,d*(1-i*0.1));o.start(t);o.stop(t+d+0.4)}}
 };
 
-/* 和音進行: 通常は浮遊感のある進行、重力源の出現中は少し暗く */
-const PROG_N=[{p:[53,57,60,64],b:41},{p:[55,59,62,64],b:43},{p:[52,55,59,62],b:40},{p:[57,60,64,67,71],b:45}];
-const PROG_B=[{p:[50,53,57,60,64],b:38},{p:[53,57,58,62],b:46},{p:[55,58,62,65],b:43},{p:[57,61,64,67],b:45}];
+/* 和音進行: 通常は浮遊感のある進行、重力源の出現中は少し暗く
+   しゃろうさんリスペクト: 王道進行(IV→V→iii→vi)を、9th・13thと III7(♭13)の切ない響きに(IVM9 → V13 → III7(♭13) → vim9)。
+   ボス戦の V も ♭9・♭13 を含む暗い響きに */
+const PROG_N1=[{p:[53,57,60,64,67],b:41},{p:[53,57,59,64],b:43},{p:[52,56,60,62],b:40},{p:[57,60,64,67,71],b:45}];
+const PROG_B1=[{p:[50,53,57,60,64],b:38},{p:[53,57,58,62],b:46},{p:[55,58,62,65],b:43},{p:[55,61,65,70],b:45}];
+// 元の曲(設定の「曲」で選べる)
+const PROG_N0=[{p:[53,57,60,64],b:41},{p:[55,59,62,64],b:43},{p:[52,55,59,62],b:40},{p:[57,60,64,67,71],b:45}];
+const PROG_B0=[{p:[50,53,57,60,64],b:38},{p:[53,57,58,62],b:46},{p:[55,58,62,65],b:43},{p:[57,61,64,67],b:45}];
+let PROG_N=PROG_N1,PROG_B=PROG_B1;
+function progMode(){PROG_N=SET.bgmOld?PROG_N0:PROG_N1;PROG_B=SET.bgmOld?PROG_B0:PROG_B1}
 let curChord=PROG_N[0];
 const ARP=[0,2,1,3,2,4,3,1,0,3,2,4,1,3,2,0];
 /* 調: 深さが増すほど下がっていく(ファ→ミ→レ→ド→シ♭→ラ→ソ→ファ)。「時空の深み」へ沈んでいく
@@ -657,11 +665,19 @@ const ARP=[0,2,1,3,2,4,3,1,0,3,2,4,1,3,2,0];
 const KEYS=[0,5,-2,3,-4,1,-6,-1],MX={lp:1};
 function keyOf(l){return KEYS[((l%8)+8)%8]}
 function trC(c,k){const b=c.b+k;return{p:c.p.map(m=>m+k),b:b<33?b+12:b}}
+/* しゃろうさんリスペクトの音: テープの音程のゆらぎ・エレピのつつき(設定の「曲」で元の曲を選ぶと鳴らさない) */
+let wowBus=null;
+function wowTo(o){if(!ac||SET.bgmOld)return;if(!wowBus){wowBus=ac.createGain();[[.5,6],[.18,4]].forEach(([f,d])=>{const l=ac.createOscillator(),g=ac.createGain();l.frequency.value=f;g.gain.value=d;l.connect(g);g.connect(wowBus);l.start()})}try{wowBus.connect(o.detune)}catch(e){}}
+function epC(notes,t,vel){   // エレピ(FM)の短いつつき。和音をそっとずらして鳴らす
+  notes.forEach((m,j)=>{const f=mtof(m),tt=t+j*0.012,car=ac.createOscillator(),mod=ac.createOscillator(),mg=ac.createGain(),g=ac.createGain();
+    car.frequency.value=f;mod.frequency.value=f;mg.gain.setValueAtTime(f*1.1,tt);mg.gain.exponentialRampToValueAtTime(f*0.04,tt+0.5);mod.connect(mg);mg.connect(car.frequency);wowTo(car);
+    car.connect(g);g.connect(musicBus);env(g,tt,0.03*vel,0.01,0.75);car.start(tt);mod.start(tt);car.stop(tt+0.85);mod.stop(tt+0.85)})}
 function padA(notes,t,att,sink,dur){   // 立ち上がりの長さを選べる和音。sink=[始めの音程,終わりの音程](セント)で、鳴りながら沈む
   const v=[];
   for(const m of notes)for(const det of [-8,8]){
     const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=mtof(m);
     if(sink){o.detune.setValueAtTime(det+sink[0],t);o.detune.linearRampToValueAtTime(det+sink[1],t+dur)}else o.detune.value=det;
+    wowTo(o);
     const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.setTargetAtTime(0.03,t,att/3);   // 直線の立ち上がりは、途中で次の小節の和音に切りかえると(取り消しで)一瞬音が消えるので、setTarget で立ち上げる
     o.connect(g);g.connect(padLP);o.start(t);v.push({o,g});
   }
@@ -747,7 +763,7 @@ const music={pads:null,cb:-9,wb:99,sec:'',ph0:0,
     const s=i%16,bar=Math.floor(i/16);
     const bossOn=!!(boss&&!boss.dead)||dirPhase==='warn';
     const clr=dirPhase==='clear',fin=clr?loop%8===7:(loop>0&&loop%8===0),k=keyOf(loop);
-    if(s===0){
+    if(s===0){progMode();
       this.cb=clr?phaseBars:-9;                                   // 倒したあとの何小節目か(0〜2)
       this.wb=dirPhase==='waves'?phaseBars+1:99;                   // 新しい深さに入って何小節目か
       const sec=clr?'clear':bossOn?'boss':(dirPhase==='waves'&&phaseBars<0)?'gap':'waves';
@@ -775,6 +791,7 @@ const music={pads:null,cb:-9,wb:99,sec:'',ph0:0,
     if(inten>=1&&(s===0||s===8))kick(t);
     if(inten>=2&&s%4===2)hat(t,1);
     if(inten>=3&&s%2===1)hat(t,0.45);
+    if(!SET.bgmOld&&inten>=1&&(s===6||s===11))epC(curChord.p,t,bossOn?0.7:1);   // エレピの裏のつつき(しゃろうさんリスペクト)
     if(r.thr)this.thread(s,t,curChord,{sn:0.5,hh:0.6});
     if(boss&&!boss.enter&&!boss.dead)this.session(boss,s,t);
   },
@@ -2500,6 +2517,7 @@ function showSettings(back){
   const seg=(id,opts,cur)=>`<div class="seg" id="${id}">${opts.map((t,i)=>`<button data-v="${i}" class="${cur===i?'on':''}">${t}</button>`).join('')}</div>`;
   open(`<h2>設定</h2><div class="set">
     <div class="srow"><span>BGM</span>${seg('sB',['OFF','小','中','大'],SET.bgm|0)}</div>
+    <div class="srow"><span>曲</span>${seg('sM',['しゃろう風','元の曲'],SET.bgmOld?1:0)}</div>
     <div class="srow"><span>効果音</span>${seg('sS',['ON','OFF'],SET.sound?0:1)}</div>
     <div class="srow"><span>振動</span>${seg('sV',['ON','OFF'],SET.vib?0:1)}</div>
     ${canShare()?`<div class="srow"><span>プレイ記録を送る<small><button class="lk" id="sI">送信内容について ›</button></small></span>${seg('sR',['ON','OFF'],shareOn()?0:1)}</div>`:''}
@@ -2510,6 +2528,7 @@ function showSettings(back){
   </div><button class="btn" id="sC">${back?'戻る':'閉じる'}</button>`);
   const again=()=>showSettings(back);
   document.querySelectorAll('#sB button').forEach(b=>b.onclick=()=>{initAudio();SET.bgm=+b.dataset.v;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol();again()});
+  document.querySelectorAll('#sM button').forEach(b=>b.onclick=()=>{SET.bgmOld=+b.dataset.v;store(LS_SET,SET);progMode();again()});
   document.querySelectorAll('#sS button').forEach(b=>b.onclick=()=>{initAudio();SET.sound=b.dataset.v==='0';store(LS_SET,SET);applyVol();if(SET.sound)S.mote();again()});
   document.querySelectorAll('#sV button').forEach(b=>b.onclick=()=>{SET.vib=b.dataset.v==='0';store(LS_SET,SET);if(SET.vib)vib(30);again()});
   if(canShare()){
