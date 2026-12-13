@@ -334,8 +334,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.13.8';
+const VER='0.13.9';
 const CHANGES=[
+  ['0.13.9','2026-12-13',['🫧 偽の真空：泡が画面の外まで広がりきると、壁が引き返してきて縮み、また広がるようにしました（縮むときは、壁が弾を内側へ押しこみます）。長い戦いでも泡の壁がいつも画面の中を動きます','🌀 連星：重力波の速い弾が、2つの星を結ぶ軸があなたのほうを向いた瞬間に撃たれるようにしました。星の回転と撃つ向きがそろい、ちゃんとあなたのほうへ飛んできます']],
   ['0.13.8','2026-12-13',['🔋 タイトル画面でさわっていないときは描き直す回数を半分にし、画面のまわりを暗くする描き方も軽くして、電池の減りと発熱を抑えました（見た目は変わりません）']],
   ['0.13.7','2026-12-13',['🎼 設定の「曲」（しゃろう風／元の曲）をなくしました。曲はしゃろう風に決めました']],
   ['0.13.6','2026-12-13',['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（音量はこれまでの「中」。いま小や大にしていた人も「中」で鳴ります）']],
@@ -1430,12 +1431,16 @@ function vacPt(b,dmin,dmax){   // 泡の中で、画面の中・あなたから 
 NB_K.vacuum={
   init(b){b.max=b.hp=440*hm();b.r=18;b.ty=H*0.24;b.R=0;b.rot=0},
   wells(b,ws){ws.push({x:b.x,y:b.y,gm:1.6e5,s2:600,rs:5,absorb:0,lensE:8,warp:1600,ws2:1600})},
-  upd(b,dt){b.x=W/2;b.rot+=dt*0.6;if(!b.enter)b.R=Math.min(Math.hypot(W,H),b.R+((b.st||1)>=3?9:6)*dt)},
+  upd(b,dt){b.x=W/2;b.rot+=dt*0.6;
+    if(!b.enter){   // 泡は画面の外まで広がりきると、壁が引き返してきて縮み、また広がる(長い戦いでも泡の壁がいつも画面の中を動く)
+      const Rmax=Math.hypot(Math.max(b.x,W-b.x),Math.max(b.y,H-b.y))+24;
+      if(b.dir===-1){b.R-=((b.st||1)>=3?34:26)*dt;if(b.R<=70){b.R=70;b.dir=1}}
+      else{b.R+=((b.st||1)>=3?9:6)*dt;if(b.R>=Rmax){b.R=Rmax;b.dir=-1;b.pulse=1;flash=Math.max(flash,0.3);if(ac)S.wave();gwaves.push({x:b.x,y:b.y,r:0,amp:12,rot:0})}}}},
   step(b,s,p2){
     if(s%4===0)for(let k=0;k<2;k++){const a=b.rot+k*Math.PI+s*0.05;fire(b.x+Math.cos(a)*20,b.y+Math.sin(a)*20,a,(88+loop*3)*sm(),0)}
     if(s%8===4){const sg=(s>>3)%2?1:-1;for(let i=0;i<6;i++){const a=b.rot+i*TAU/6;fireP(b.x+Math.cos(a)*22,b.y+Math.sin(a)*22,a,80*sm(),1,{br:1,brs:sg})}}   // 帽子のつばまで転がり、つばを回ってから落ちる
-    if(s%16===0&&b.R>30){const n=Math.min(48,Math.round(b.R/9));   // 泡の壁に押し出される弾
-      for(let i=0;i<n;i++){const a=i*TAU/n+s*0.02,x=b.x+Math.cos(a)*b.R,y=b.y+Math.sin(a)*b.R;if(x>-10&&x<W+10&&y>-10&&y<H+10)fire(x,y,a,30*sm(),1)}}
+    if(s%16===0&&b.R>30){const n=Math.min(48,Math.round(b.R/9)),inw=b.dir===-1;   // 泡の壁に押し出される弾(壁が引き返すときは、内側へ押しこまれる)
+      for(let i=0;i<n;i++){const a=i*TAU/n+s*0.02,x=b.x+Math.cos(a)*b.R,y=b.y+Math.sin(a)*b.R;if(x>-10&&x<W+10&&y>-10&&y<H+10)fire(x,y,inw?a+Math.PI:a,(inw?52:30)*sm(),1)}}
     if(p2&&s%16===8)fan(b.x,b.y,5+Math.min(4,loop>>1),0.17,135*sm(),2);
     // 泡の中(本当の真空)は、外より危ない: 暗黒の穴が湧き、何もないところから粒子が対になって生まれる
     if(b.R>70&&s%16===8&&masses.length<3){const p=vacPt(b,140,320);if(p)spawnMass({x:p[0],y:p[1],kind:grand()<0.5?'wide':'tight',boss:1})}
@@ -1632,7 +1637,8 @@ function fastQ(b,s,o){(b.fq||(b.fq=[])).push(Object.assign({at:s+1,k:b.kind},o))
 const NB_FAST={
   pulsar(b,s,st){const a=angTo(b.x,b.y),n=st>=4?3:loop<2?1:2,ds=n===1?[0]:n===2?[-0.22,0.22]:[-0.32,0,0.32];fastQ(b,s,{x:b.x,y:b.y,dirs:ds.map(d=>a+d)})},   // 灯台の光が一瞬こちらを向く
   magnetar(b,s,st){fastQ(b,s,{x:b.x,y:b.y,n:loop<2?12:16+Math.min(6+LAPN(),loop),off:rnd(0,TAU)})},   // 巨大フレア: 青い光がいちばん先に届く
-  binary(b,s,st){const o=b.orb,ds=[];for(const c of[0,Math.PI])for(let i=-2;i<=2;i++)ds.push(o+c+i*0.12);fastQ(b,s,{x:b.x,y:b.y,dirs:ds,o})},   // 重力波の腕が光の速さで走る
+  binary(b,s,st){   // 重力波の腕は、2つの星を結ぶ軸の向きに走る。軸があなたのほうを向くコマを待って撃つ(星の回転と撃つ向きがそろう)
+    fastQ(b,s,{aim:1,until:s+16})},
   hole(b,s,st){fastQ(b,s,{x:b.x,y:b.y,n:loop<2?12:16,off:b.t||0})},   // 光子球がくずれ、外へほどけ出す
   worm(b,s,st){if(!b.m)return;const m=b.m[b.side===undefined?0:b.side],a=angTo(m.x,m.y);fastQ(b,s,{x:m.x,y:m.y,dirs:[a-0.12,a,a+0.12]})},   // 時空の近道を通ってきた弾
   string(b,s,st){},   // 宇宙ひもは、ちぎれた輪が一気にはじける
@@ -1642,14 +1648,17 @@ const NB_FAST={
 const NB_FIRE={
   pulsar(b,q){for(const d of q.dirs)for(let i=0;i<5;i++)fireP(q.x+Math.cos(d)*(26+i*14),q.y+Math.sin(d)*(26+i*14),d,fastV(),0,{ln:1})},
   magnetar(b,q){for(let i=0;i<q.n;i++){const a=q.off+i*TAU/q.n;fireP(q.x+Math.cos(a)*24,q.y+Math.sin(a)*24,a,fastV(),0,{fc:NB-1})}b.pulse=1;flash=Math.max(flash,0.3)},
-  binary(b,q){for(const d of q.dirs)fireP(q.x+Math.cos(d)*30,q.y+Math.sin(d)*30,d,fastV()*0.9,0,{hl:1});gwaves.push({x:q.x,y:q.y,r:0,amp:12,rot:q.o})},
+  binary(b,q){const o=b.orb;for(const c of[0,Math.PI])for(let i=-2;i<=2;i++){const d=o+c+i*0.12;fireP(b.x+Math.cos(d)*30,b.y+Math.sin(d)*30,d,fastV()*0.9,0,{hl:1})}
+    gwaves.push({x:b.x,y:b.y,r:0,amp:12,rot:o});for(const st of b.s)st.fl=1},   // そのときの軸の向きに撃つ(星も光る)
   hole(b,q){const R=52;gravAt(q.x+R,q.y);const v=Math.max(fastV(),Math.sqrt(Math.hypot(GX,GY)*R)*1.8);for(let i=0;i<q.n;i++){const a=q.off+i*TAU/q.n;fireP(q.x+Math.cos(a)*R,q.y+Math.sin(a)*R,a,v,0,{ln:1})}},
   worm(b,q){for(const d of q.dirs)fireP(q.x+Math.cos(d)*(b.r+4),q.y+Math.sin(d)*(b.r+4),d,fastV(),1,{hl:1})},
   lrd(b,q){for(const d of q.dirs)for(let i=0;i<5;i++)fireP(q.x+Math.cos(d)*(40+i*15),q.y+Math.sin(d)*(40+i*15),d,fastV(),1,{hl:1,fc:NB-1})},
   vacuum(b,q){const R2=b.R;for(let i=0;i<q.n;i++){const a=q.off+i*TAU/q.n,x=q.x+Math.cos(a)*R2,y=q.y+Math.sin(a)*R2;if(x>-10&&x<W+10&&y>-10&&y<H+10)fireP(x,y,a,fastV(),1,{ln:1})}}
 };
 function nbFast(b,s,st){
-  if(b.fq&&b.fq.length){for(const q of b.fq)if(s>=q.at&&!q.done){q.done=1;if(NB_FIRE[q.k])NB_FIRE[q.k](b,q)}b.fq=b.fq.filter(q=>!q.done)}
+  if(b.fq&&b.fq.length){for(const q of b.fq)if(s>=q.at&&!q.done){
+    if(q.aim&&s<q.until){const a=Math.atan2(player.y-b.y,player.x-b.x);let d=((a-b.orb)%Math.PI+Math.PI)%Math.PI;if(d>Math.PI/2)d-=Math.PI;const cross=q.pd!==undefined&&q.pd*d<=0&&Math.abs(d-q.pd)<0.8;q.pd=d;if(Math.abs(d)>0.16&&!cross)continue}   // 連星: 軸があなたを向くまで待つ(向きを通りすぎたコマでも撃つ)
+    q.done=1;if(NB_FIRE[q.k])NB_FIRE[q.k](b,q)}b.fq=b.fq.filter(q=>!q.done)}
   if(b.dex||st<2||!NB_FAST[b.kind])return;
   const per=st>=4?16:32;if(s%per===(b.kind==='pulsar'?6:14))NB_FAST[b.kind](b,s,st);
 }
