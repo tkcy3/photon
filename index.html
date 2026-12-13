@@ -334,8 +334,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.13.6';
+const VER='0.13.7';
 const CHANGES=[
+  ['0.13.7','2026-12-13',['🎼 設定の「曲」（しゃろう風／元の曲）をなくしました。曲はしゃろう風に決めました']],
   ['0.13.6','2026-12-13',['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（音量はこれまでの「中」。いま小や大にしていた人も「中」で鳴ります）']],
   ['0.13.5','2026-12-13',['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中の半分、大＝中の約1.4倍）']],
   ['0.13.4','2026-12-13',['🔊 全体の音（BGMと効果音）を大きくしました。ふつうのスマホゲームと同じくらいの大きさになります（BGMと効果音のバランスはそのまま。音割れしないよう上限をおさえています）']],
@@ -442,7 +443,7 @@ function store(k,v){if(WIPING||RP)return;try{localStorage.setItem(k,JSON.stringi
 function unstore(k){try{localStorage.removeItem(k)}catch(e){}}
 let ST={best:0,bestDepth:0,games:0,kills:0,found:['you','photon'],tips:{}};
 let SET={bgm:2,sound:true,vib:true};
-ST=Object.assign(ST,load(LS_ST,{}));SET=Object.assign(SET,load(LS_SET,{}));if(SET.bgm)SET.bgm=2;
+ST=Object.assign(ST,load(LS_ST,{}));SET=Object.assign(SET,load(LS_SET,{}));if(SET.bgm)SET.bgm=2;SET.bgmOld=0;/* 曲はしゃろう風に固定(2026-12-13) */
 if(!ST.tips)ST.tips={};if(!Array.isArray(ST.found))ST.found=['you','photon'];
 // 試作版(GEODESIC)の最高記録を引き継ぐ
 try{const ob=parseInt(localStorage.getItem('geodesic_best_v1')||'0',10)||0;if(ob>ST.best){ST.best=ob;store(LS_ST,ST)}}catch(e){}
@@ -2558,7 +2559,6 @@ function showSettings(back){
   const seg=(id,opts,cur)=>`<div class="seg" id="${id}">${opts.map((t,i)=>`<button data-v="${i}" class="${cur===i?'on':''}">${t}</button>`).join('')}</div>`;
   open(`<h2>設定</h2><div class="set">
     <div class="srow"><span>BGM</span>${seg('sB',['ON','OFF'],SET.bgm?0:1)}</div>
-    <div class="srow"><span>曲</span>${seg('sM',['しゃろう風','元の曲'],SET.bgmOld?1:0)}</div>
     <div class="srow"><span>効果音</span>${seg('sS',['ON','OFF'],SET.sound?0:1)}</div>
     <div class="srow"><span>振動</span>${seg('sV',['ON','OFF'],SET.vib?0:1)}</div>
     ${canShare()?`<div class="srow"><span>プレイ記録を送る<small><button class="lk" id="sI">送信内容について ›</button></small></span>${seg('sR',['ON','OFF'],shareOn()?0:1)}</div>`:''}
