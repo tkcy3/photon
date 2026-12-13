@@ -126,6 +126,33 @@ body.onReplay #menuB,body.onReplay #tip{display:none}
 .a2h b{border:2px solid var(--acc);border-radius:10px;padding:7px 12px;font-size:16px}
 .a2note{font-size:14px;color:var(--sub);margin:4px 0 0}
 .instSkip{margin-top:22px;background:none;border:0;color:var(--sub);font:500 15px var(--f);text-decoration:underline;padding:10px;min-height:44px}
+/*CLKCSS-BEGIN 時計の帯（全ゲーム共通。色・書体・まん中の演出・電池の絵だけゲームごと）*/
+:root{--clk:0px}
+html.clk{--clk:20px}
+#clk{display:none;position:fixed;left:0;right:0;top:0;height:20px;z-index:45;align-items:center;justify-content:space-between;padding:0 12px;font:600 12px/20px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+html.clk #clk{display:flex}
+.clkL,.clkB{display:flex;align-items:center;gap:6px;height:20px;position:relative;z-index:1}
+.clkC{position:absolute;left:50%;top:0;width:170px;height:20px;margin-left:-85px;overflow:hidden}
+.clkBi{display:inline-block;position:relative;width:18px;height:9px;border:1.5px solid currentColor;border-radius:2.5px;opacity:.85}
+.clkBi::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:3px;border-radius:0 1px 1px 0;background:currentColor}
+.clkBi i{position:absolute;left:1px;top:1px;bottom:1px;max-width:calc(100% - 2px);background:currentColor;border-radius:1px}
+/*CLKCSS-END*/
+/* 時計の帯（PHOTON）：電池はエネルギー準位（4段の線のどこに電子がいるか）。まん中は、時空の深さ3に届いた人にだけ、
+   分が変わるたびに光の粒が横切る（夜20〜5時は赤方偏移して赤い）。毎時0分は光円錐が開く */
+#clk{background:#060a22;color:#e6ecff;border-bottom:1px solid #141c44}
+#clk.clkLow .clkB{color:#e0574a}
+#clk .pcph{position:absolute;top:9px;left:0;width:46px;height:2px;border-radius:2px;animation:pcZip .7s cubic-bezier(.4,0,.6,1) 1 forwards}
+#clk .pcph::after{content:"";position:absolute;right:-1px;top:-1.5px;width:5px;height:5px;border-radius:50%;background:inherit;box-shadow:0 0 6px 2px currentColor}
+#clk .pcb{background:linear-gradient(90deg,rgba(120,160,255,0),#bcd0ff);color:#9fb8ff}
+#clk .pcr{background:linear-gradient(90deg,rgba(255,110,110,0),#ffb3a1);color:#ff8f7a}
+@keyframes pcZip{0%{transform:translateX(-50px)}100%{transform:translateX(190px)}}
+#clk .pccone{position:absolute;left:55px;top:0;animation:pcFade 3.4s linear 1 forwards}
+#clk .pccone .up{transform-origin:30px 17px;animation:pcGrow 2.4s ease-out 1 forwards}
+@keyframes pcGrow{0%{transform:scale(0)}100%{transform:scale(1)}}
+@keyframes pcFade{0%{opacity:0}8%{opacity:.9}88%{opacity:.9}100%{opacity:0}}
+html.clk #app,html.clk #title,html.clk .ov,html.clk #instOv{top:20px}
+html.clk #rpUI{top:calc(26px + env(safe-area-inset-top,0px))}
+html.clk #achT{top:calc(28px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
@@ -334,8 +361,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.14.1';
+const VER='0.15.0';
 const CHANGES=[
+  ['0.15.0','2026-12-14',['🕰️ 画面のいちばん上に時計と電池の残りを出しました（設定でON／OFF）']],
   ['0.14.1','2026-12-13',['🌠 最後の電子を失ったあとの余韻を長くしました。核だけが残り、それまでに放った光が、いた準位の色の輪になって1つずつゆっくり遠ざかっていきます（パワーが高かったほど長く続きます）']],
   ['0.14.0','2026-12-13',['🌀 2周目（深さ9）から、重力源がそれぞれ新しい技を見せます。パルサー＝逆回りの2つ目の灯台（2組が重なると光の輪）、マグネター＝磁力線がちぎれて粒がいっせいに飛び散る、連星＝ときどき合体しそうなほど近づいて撃つ間隔が縮み、光の輪がはじける、ブラックホール＝近づいた星が引きちぎられて弾の帯になる、ワームホール＝少し前にあなたがいた場所に口が開いて弾が出てくる、宇宙ひも＝ひもが大きく振れてあなたの上を通りすぎる、赤い点＝晴れたあとも繭がときどき戻ってくる、偽の真空＝あちこちに小さな泡が生まれてはじける','🌌 3周目からは、ビッグバンのたびに宇宙の物理のルールが変わります：重い宇宙（重力が強い）→ 光の遅い宇宙（弾は遅いが多い）→ 膨張する宇宙（弾が進むほど速くなる）→ 時間のゆがんだ宇宙（重力源の近くで時間が大きく遅れる）。弾の速さと数は2周目の終わりで増やすのをやめました。いまの宇宙は左上の深さの横に出ます']],
   ['0.13.10','2026-12-13',['❤️ 2周目からは、重力源の体力が増えないようにしました（1周目の最後と同じ）。戦いが長く単調になりにくくなります']],
@@ -516,7 +544,7 @@ function buildStars(){
 }
 function resize(){
   if(RP){rpFit();return}   // リプレイ中は記録したときの画面の大きさのまま
-  const iw=window.innerWidth, ih=window.innerHeight;
+  const iw=window.innerWidth, ih=window.innerHeight-(document.documentElement.classList.contains('clk')?20:0);   // 時計の帯のぶん低く
   const oldW=W,oldH=H;
   W=Math.round(Math.min(iw,ih*0.62));H=ih;
   SAT=$('#sap').offsetHeight||0;SAB=$('#sab').offsetHeight||0;
@@ -2656,6 +2684,7 @@ function showSettings(back){
     <div class="srow"><span>BGM</span>${seg('sB',['ON','OFF'],SET.bgm?0:1)}</div>
     <div class="srow"><span>効果音</span>${seg('sS',['ON','OFF'],SET.sound?0:1)}</div>
     <div class="srow"><span>振動</span>${seg('sV',['ON','OFF'],SET.vib?0:1)}</div>
+     <div class="srow"><span>時計</span>${seg('sClk',['ON','OFF'],CLK.on()?0:1)}</div>
     ${canShare()?`<div class="srow"><span>プレイ記録を送る<small><button class="lk" id="sI">送信内容について ›</button></small></span>${seg('sR',['ON','OFF'],shareOn()?0:1)}</div>`:''}
     <button class="rowBtn" id="sU"><span>📋 更新内容${verUnseen()?'<span class="newb">NEW</span>':''}</span><span class="rs">v${VER} ›</span></button>
     ${canInstall()&&!isApp()?'<button class="rowBtn" id="sA"><span>📲 ホーム画面に追加</span><span class="rs">›</span></button>':''}
@@ -2666,6 +2695,7 @@ function showSettings(back){
   document.querySelectorAll('#sB button').forEach(b=>b.onclick=()=>{initAudio();SET.bgm=+b.dataset.v===0?2:0;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol();again()});
   document.querySelectorAll('#sM button').forEach(b=>b.onclick=()=>{SET.bgmOld=+b.dataset.v;store(LS_SET,SET);progMode();again()});
   document.querySelectorAll('#sS button').forEach(b=>b.onclick=()=>{initAudio();SET.sound=b.dataset.v==='0';store(LS_SET,SET);applyVol();if(SET.sound)S.mote();again()});
+  document.querySelectorAll('#sClk button').forEach(b=>b.onclick=()=>{CLK.set(b.dataset.v==='0');resize();again()});
   document.querySelectorAll('#sV button').forEach(b=>b.onclick=()=>{SET.vib=b.dataset.v==='0';store(LS_SET,SET);if(SET.vib)vib(30);again()});
   if(canShare()){
     document.querySelectorAll('#sR button').forEach(b=>b.onclick=()=>{
@@ -2680,7 +2710,7 @@ function showSettings(back){
     $('#xN').onclick=again;$('#xY').onclick=()=>{ST.best=0;ST.bestDepth=0;ST.games=0;ST.kills=0;ST.found=['you','photon'];store(LS_ST,ST);ACH={u:{},st:{}};achSave();unstore(LS_SNAP);rpWipe();
       if(state==='title'){refreshTitle();again()}else{state='title';close();showTitle()}}};
   $('#sW').onclick=()=>{open(`<h2>すべて初期化</h2><p>記録も設定も、すべて最初の状態に戻しますか?</p><div class="row"><button class="btn" id="wN">やめる</button><button class="btn danger" id="wY">初期化</button></div>`);
-    $('#wN').onclick=again;$('#wY').onclick=()=>{WIPING=true;try{[LS_ST,LS_SET,LS_SNAP,LS_ACH,'geodesic_best_v1'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+    $('#wN').onclick=again;$('#wY').onclick=()=>{WIPING=true;try{[LS_ST,LS_SET,LS_SNAP,LS_ACH,'geodesic_best_v1','photon_clock'].forEach(k=>localStorage.removeItem(k))}catch(e){}
       Promise.race([rpWipe(),new Promise(r=>setTimeout(r,1200))]).then(()=>location.reload())}};   // リプレイも消してから読み込みなおす
   $('#sC').onclick=back||close;
 }
@@ -3284,6 +3314,60 @@ const rpUp=e=>{
 addEventListener('pointerup',rpUp,true);addEventListener('pointercancel',rpUp,true);
 $('#tRep').onclick=()=>{initAudio();rpList()};
 
+/* ---------- 時計（全ゲーム共通の帯。PHOTON の飾り） ---------- */
+/*CLK-BEGIN 時計とバッテリー（全ゲーム共通の作り 2026-12-14）。上の端に1行。
+  左：時刻、右：バッテリー、まん中：ゲームごとのちょっとした演出(flavor)。
+  時刻の更新は分が変わる瞬間に1回だけ。バッテリーはスマホから変化の知らせが来たときだけ描き直す（ずっと動く処理はなし）。
+  裏に回ったら止め、戻ったらすぐ合わせる。バッテリーを読めないブラウザ（iPhoneなど）では右側を出さない。
+  ON/OFF は localStorage[key]（'0' で OFF、ないときは ON）。html に clk クラスが付くと、--clk に帯の高さが入る */
+var CLK=(function(){
+  var KEY='',el=null,tEl=null,cEl=null,bEl=null,timer=null,O={},BAT=null,fresh=true;
+  function on(){try{return localStorage.getItem(KEY)!=='0'}catch(e){return true}}
+  function stop(){if(timer){clearTimeout(timer);timer=null}}
+  function tick(){
+    stop();if(!el||!on()||document.hidden)return;
+    var d=new Date();
+    tEl.textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+    if(O.flavor){try{O.flavor(d,cEl,el,fresh)}catch(e){}}   // fresh：起動直後・裏から戻った直後（このときは演出しない約束）
+    fresh=false;
+    timer=setTimeout(tick,60000-d.getSeconds()*1000-d.getMilliseconds()+50);
+  }
+  function bat(){
+    if(!el)return;
+    if(!BAT){bEl.style.display='none';return}
+    bEl.style.display='';
+    var lv=Math.round(BAT.level*100),ch=!!BAT.charging;
+    el.classList.toggle('clkLow',lv<=15&&!ch);el.classList.toggle('clkChg',ch);
+    if(O.battery){try{O.battery(lv,ch,bEl,el)}catch(e){}}
+    else bEl.innerHTML='<span class="clkBi"><i style="width:'+lv+'%"></i></span>'+lv+'%';
+  }
+  function apply(){document.documentElement.classList.toggle('clk',on());if(on()){fresh=true;tick();bat()}else stop()}
+  function init(o){
+    O=o||{};KEY=O.key;
+    el=document.createElement('div');el.id='clk';el.setAttribute('aria-hidden','true');
+    el.innerHTML='<span class="clkL"><b class="clkT"></b></span><span class="clkC"></span><span class="clkB"></span>';
+    tEl=el.querySelector('.clkT');cEl=el.querySelector('.clkC');bEl=el.querySelector('.clkB');
+    document.body.appendChild(el);bat();
+    document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else{fresh=true;tick();bat()}});
+    try{if(navigator.getBattery)navigator.getBattery().then(function(b){BAT=b;b.addEventListener('levelchange',bat);b.addEventListener('chargingchange',bat);bat()},function(){})}catch(e){}
+    apply();
+  }
+  return {init:init,on:on,apply:apply,set:function(v){try{localStorage.setItem(KEY,v?'1':'0')}catch(e){}apply()},
+    reset:function(){try{localStorage.removeItem(KEY)}catch(e){}apply()}};
+})();
+/*CLK-END*/
+let PC_T=null;
+CLK.init({key:'photon_clock',
+  battery:(lv,ch,b)=>{const k=lv>75?3:lv>50?2:lv>25?1:0,ys=[12.5,9,5.5,2];   // 電子のいる段＝電池の残り
+    b.innerHTML=`<span>${ch?'ϟ':''}${lv}%</span><svg width="12" height="14" viewBox="0 0 12 14">${ys.map(y=>`<line x1="1" x2="11" y1="${y}" y2="${y}" stroke="#4a5788" stroke-width="1"/>`).join('')}<circle cx="6" cy="${ys[k]}" r="1.9" fill="${lv<=15&&!ch?'#e0574a':ch?'#7fd8ff':'#e8c46a'}"/></svg>`},
+  flavor:(d,c,el,fresh)=>{
+    clearTimeout(PC_T);c.innerHTML='';
+    if(fresh||(ST.bestDepth||0)<3)return;   // 起動直後は出さない。時空の深さ3に届くまでは出さない
+    const h=d.getHours(),m=d.getMinutes();
+    c.innerHTML=m===0?`<svg class="pccone" width="60" height="20" viewBox="0 0 60 20"><g class="up"><path d="M30 17L13 0M30 17L47 0" stroke="#e8c46a" stroke-width="1" fill="none"/><path d="M13 0h34L30 17z" fill="#e8c46a" fill-opacity=".22"/></g><circle cx="30" cy="17" r="1.6" fill="#fff"/></svg>`   // 毎時0分：光円錐
+      :`<i class="pcph ${h>=20||h<5?'pcr':'pcb'}"></i>`;   // 光の粒（夜は赤方偏移）
+    PC_T=setTimeout(()=>{c.innerHTML=''},4000);
+  }});
 /* ---------- ループ・起動 ---------- */
 let last=performance.now(),VIG=null,P_SKIP=false,P_DT=0,P_ACT=0;
 ['pointerdown','pointermove','pointerup','keydown'].forEach(k=>addEventListener(k,()=>{P_ACT=performance.now()},true));
