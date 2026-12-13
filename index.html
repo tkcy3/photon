@@ -334,8 +334,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.13.5';
+const VER='0.13.6';
 const CHANGES=[
+  ['0.13.6','2026-12-13',['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（音量はこれまでの「中」。いま小や大にしていた人も「中」で鳴ります）']],
   ['0.13.5','2026-12-13',['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中の半分、大＝中の約1.4倍）']],
   ['0.13.4','2026-12-13',['🔊 全体の音（BGMと効果音）を大きくしました。ふつうのスマホゲームと同じくらいの大きさになります（BGMと効果音のバランスはそのまま。音割れしないよう上限をおさえています）']],
   ['0.13.3','2026-12-07',['🎵 BGMを少し小さくしました。ほかのゲームと同じくらいの音量になります（小・中・大それぞれ）']],
@@ -441,7 +442,7 @@ function store(k,v){if(WIPING||RP)return;try{localStorage.setItem(k,JSON.stringi
 function unstore(k){try{localStorage.removeItem(k)}catch(e){}}
 let ST={best:0,bestDepth:0,games:0,kills:0,found:['you','photon'],tips:{}};
 let SET={bgm:2,sound:true,vib:true};
-ST=Object.assign(ST,load(LS_ST,{}));SET=Object.assign(SET,load(LS_SET,{}));
+ST=Object.assign(ST,load(LS_ST,{}));SET=Object.assign(SET,load(LS_SET,{}));if(SET.bgm)SET.bgm=2;
 if(!ST.tips)ST.tips={};if(!Array.isArray(ST.found))ST.found=['you','photon'];
 // 試作版(GEODESIC)の最高記録を引き継ぐ
 try{const ob=parseInt(localStorage.getItem('geodesic_best_v1')||'0',10)||0;if(ob>ST.best){ST.best=ob;store(LS_ST,ST)}}catch(e){}
@@ -2312,7 +2313,7 @@ function drawBanner(){
 
 /* ---------- 音の入口: BGM(曲・静止中の曲・うなり)と効果音を、設定の音量で ---------- */
 let bgmGain=null,bgmRev=null,sesBus=null;
-const BGM_VOL=[0,0.29,0.58,0.82];
+const BGM_VOL=[0,0.58,0.58,0.58];   // ON/OFF だけ(2026-12-13 小・大をなくした。音量はかつての「中」)
 function applyVol(){
   if(!ac)return;const n=ac.currentTime,v=BGM_VOL[SET.bgm|0]||0;
   bgmGain.gain.setTargetAtTime(v,n,0.08);bgmRev.gain.setTargetAtTime(v,n,0.08);
@@ -2537,7 +2538,7 @@ function showMenu(){
     $('#qN').onclick=showMenu;$('#qY').onclick=()=>{close();gameOver('giveup')}};
 }
 $('#menuB').onclick=()=>{initAudio();showMenu()};
-const BGM1={on:()=>!!SET.bgm,toggle(){initAudio();if(SET.bgm){SET.bgmLast=SET.bgm;SET.bgm=0}else SET.bgm=SET.bgmLast||2;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol()},
+const BGM1={on:()=>!!SET.bgm,toggle(){initAudio();if(SET.bgm){SET.bgmLast=SET.bgm;SET.bgm=0}else SET.bgm=2;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol()},
   place(mk){const m=document.getElementById('menuB');if(m)m.parentNode.insertBefore(mk('','position:absolute;right:54px;top:calc(4px + env(safe-area-inset-top,0px));width:48px;height:48px;border:0;border-radius:14px;background:transparent;color:var(--ink);opacity:.85;z-index:'+(getComputedStyle(m).zIndex==='auto'?'auto':getComputedStyle(m).zIndex),m,'grid'),m)}};
 /* ---------- BGMワンタップ(5本共通): メニュー・設定ボタンのすぐ左の♪。押すとBGMだけ消える／もう一度で戻る(音量は覚えておく) ---------- */
 (function(){
@@ -2556,7 +2557,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ov').classList.contai
 function showSettings(back){
   const seg=(id,opts,cur)=>`<div class="seg" id="${id}">${opts.map((t,i)=>`<button data-v="${i}" class="${cur===i?'on':''}">${t}</button>`).join('')}</div>`;
   open(`<h2>設定</h2><div class="set">
-    <div class="srow"><span>BGM</span>${seg('sB',['OFF','小','中','大'],SET.bgm|0)}</div>
+    <div class="srow"><span>BGM</span>${seg('sB',['ON','OFF'],SET.bgm?0:1)}</div>
     <div class="srow"><span>曲</span>${seg('sM',['しゃろう風','元の曲'],SET.bgmOld?1:0)}</div>
     <div class="srow"><span>効果音</span>${seg('sS',['ON','OFF'],SET.sound?0:1)}</div>
     <div class="srow"><span>振動</span>${seg('sV',['ON','OFF'],SET.vib?0:1)}</div>
@@ -2567,7 +2568,7 @@ function showSettings(back){
     <div class="srow" style="border:0"><span>すべて初期化</span><button class="dbtn" id="sW">初期化</button></div>
   </div><button class="btn" id="sC">${back?'戻る':'閉じる'}</button>`);
   const again=()=>showSettings(back);
-  document.querySelectorAll('#sB button').forEach(b=>b.onclick=()=>{initAudio();SET.bgm=+b.dataset.v;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol();again()});
+  document.querySelectorAll('#sB button').forEach(b=>b.onclick=()=>{initAudio();SET.bgm=+b.dataset.v===0?2:0;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol();again()});
   document.querySelectorAll('#sM button').forEach(b=>b.onclick=()=>{SET.bgmOld=+b.dataset.v;store(LS_SET,SET);progMode();again()});
   document.querySelectorAll('#sS button').forEach(b=>b.onclick=()=>{initAudio();SET.sound=b.dataset.v==='0';store(LS_SET,SET);applyVol();if(SET.sound)S.mote();again()});
   document.querySelectorAll('#sV button').forEach(b=>b.onclick=()=>{SET.vib=b.dataset.v==='0';store(LS_SET,SET);if(SET.vib)vib(30);again()});
