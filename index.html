@@ -126,13 +126,13 @@ body.onReplay #menuB,body.onReplay #tip{display:none}
 .a2h b{border:2px solid var(--acc);border-radius:10px;padding:7px 12px;font-size:16px}
 .a2note{font-size:14px;color:var(--sub);margin:4px 0 0}
 .instSkip{margin-top:22px;background:none;border:0;color:var(--sub);font:500 15px var(--f);text-decoration:underline;padding:10px;min-height:44px}
-/*CLKCSS-BEGIN 時計の帯（全ゲーム共通。色・書体・まん中の演出・電池の絵だけゲームごと）*/
+/*CLKCSS-BEGIN 時計の帯（全ゲーム共通。色・書体・まん中の演出・電池の絵だけゲームごと）。画面の上の端までページを広げているゲームでは、スマホの表示（時刻・カメラ）の下に帯を出す */
 :root{--clk:0px}
 html.clk{--clk:20px}
-#clk{display:none;position:fixed;left:0;right:0;top:0;height:20px;z-index:45;align-items:center;justify-content:space-between;padding:0 12px;font:600 12px/20px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#clk{display:none;position:fixed;left:0;right:0;top:0;height:calc(20px + env(safe-area-inset-top,0px));z-index:45;align-items:center;justify-content:space-between;padding:env(safe-area-inset-top,0px) 12px 0;font:600 12px/20px system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em;pointer-events:none;user-select:none;-webkit-user-select:none;overflow:hidden}
 html.clk #clk{display:flex}
 .clkL,.clkB{display:flex;align-items:center;gap:6px;height:20px;position:relative;z-index:1}
-.clkC{position:absolute;left:50%;top:0;width:170px;height:20px;margin-left:-85px;overflow:hidden}
+.clkC{position:absolute;left:50%;top:env(safe-area-inset-top,0px);width:170px;height:20px;margin-left:-85px;overflow:hidden}
 .clkBi{display:inline-block;position:relative;width:18px;height:9px;border:1.5px solid currentColor;border-radius:2.5px;opacity:.85}
 .clkBi::after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:3px;border-radius:0 1px 1px 0;background:currentColor}
 .clkBi i{position:absolute;left:1px;top:1px;bottom:1px;max-width:calc(100% - 2px);background:currentColor;border-radius:1px}
@@ -361,8 +361,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.15.0';
+const VER='0.15.1';
 const CHANGES=[
+  ['0.15.1','2026-12-14',['🕰️ 上の時計が、スマホの時刻やカメラの表示に重なって切れていたのを直しました']],
   ['0.15.0','2026-12-14',['🕰️ 画面のいちばん上に時計と電池の残りを出しました（設定でON／OFF）']],
   ['0.14.1','2026-12-13',['🌠 最後の電子を失ったあとの余韻を長くしました。核だけが残り、それまでに放った光が、いた準位の色の輪になって1つずつゆっくり遠ざかっていきます（パワーが高かったほど長く続きます）']],
   ['0.14.0','2026-12-13',['🌀 2周目（深さ9）から、重力源がそれぞれ新しい技を見せます。パルサー＝逆回りの2つ目の灯台（2組が重なると光の輪）、マグネター＝磁力線がちぎれて粒がいっせいに飛び散る、連星＝ときどき合体しそうなほど近づいて撃つ間隔が縮み、光の輪がはじける、ブラックホール＝近づいた星が引きちぎられて弾の帯になる、ワームホール＝少し前にあなたがいた場所に口が開いて弾が出てくる、宇宙ひも＝ひもが大きく振れてあなたの上を通りすぎる、赤い点＝晴れたあとも繭がときどき戻ってくる、偽の真空＝あちこちに小さな泡が生まれてはじける','🌌 3周目からは、ビッグバンのたびに宇宙の物理のルールが変わります：重い宇宙（重力が強い）→ 光の遅い宇宙（弾は遅いが多い）→ 膨張する宇宙（弾が進むほど速くなる）→ 時間のゆがんだ宇宙（重力源の近くで時間が大きく遅れる）。弾の速さと数は2周目の終わりで増やすのをやめました。いまの宇宙は左上の深さの横に出ます']],
