@@ -334,8 +334,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.13.7';
+const VER='0.13.8';
 const CHANGES=[
+  ['0.13.8','2026-12-13',['🔋 タイトル画面でさわっていないときは描き直す回数を半分にし、画面のまわりを暗くする描き方も軽くして、電池の減りと発熱を抑えました（見た目は変わりません）']],
   ['0.13.7','2026-12-13',['🎼 設定の「曲」（しゃろう風／元の曲）をなくしました。曲はしゃろう風に決めました']],
   ['0.13.6','2026-12-13',['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（音量はこれまでの「中」。いま小や大にしていた人も「中」で鳴ります）']],
   ['0.13.5','2026-12-13',['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中の半分、大＝中の約1.4倍）']],
@@ -2935,8 +2936,9 @@ function render(rdt){
     drawHUD(state==='play'&&!ovl?stop:0);drawBanner();drawDeathText();
   }
   if(flash>0){ctx.fillStyle='rgba(220,235,255,'+(flash*0.35)+')';ctx.fillRect(0,0,W,H)}
-  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,Math.max(W,H)*0.75);
-  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,8,0.55)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  if(!VIG||VIG.w!==W||VIG.h!==H){const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,Math.max(W,H)*0.75);
+    g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,8,0.55)');VIG={g,w:W,h:H}}   // 周りを暗くするグラデーションは大きさが変わったときだけ作る
+  ctx.fillStyle=VIG.g;ctx.fillRect(0,0,W,H);
   if(state==='over'){ctx.fillStyle='rgba(2,3,12,'+(DEATH&&!DEATH.shown?Math.min(0.3,DEATH.t*0.08):0.35)+')';ctx.fillRect(0,0,W,H)}
 }
 
@@ -3188,10 +3190,14 @@ addEventListener('pointerup',rpUp,true);addEventListener('pointercancel',rpUp,tr
 $('#tRep').onclick=()=>{initAudio();rpList()};
 
 /* ---------- ループ・起動 ---------- */
-let last=performance.now();
+let last=performance.now(),VIG=null,P_SKIP=false,P_DT=0,P_ACT=0;
+['pointerdown','pointermove','pointerup','keydown'].forEach(k=>addEventListener(k,()=>{P_ACT=performance.now()},true));
 function frame(now){
   const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
-  try{update(dt);render(dt);if(RP)rpDraw(dt);tipUpdate(dt);if(state==='title')paintTitleLogo()}catch(err){console.error(err)}
+  /* タイトル画面でさわっていないときは、描き直しを30コマ/秒に落とす(動きはゆっくりなので見た目は変わらず、電池と発熱を抑える 2026-12-13) */
+  if(state==='title'&&!RP&&now-P_ACT>1500&&(P_SKIP=!P_SKIP)){P_DT+=dt;requestAnimationFrame(frame);return}
+  const d2=Math.min(0.1,dt+P_DT);P_DT=0;
+  try{update(d2);render(d2);if(RP)rpDraw(d2);tipUpdate(d2);if(state==='title')paintTitleLogo()}catch(err){console.error(err)}
   requestAnimationFrame(frame);
 }
 setInterval(()=>{if(state==='play'&&!document.hidden)saveSnap(true)},10000);
