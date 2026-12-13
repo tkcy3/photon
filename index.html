@@ -334,8 +334,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.14.0';
+const VER='0.14.1';
 const CHANGES=[
+  ['0.14.1','2026-12-13',['🌠 最後の電子を失ったあとの余韻を長くしました。核だけが残り、それまでに放った光が、いた準位の色の輪になって1つずつゆっくり遠ざかっていきます（パワーが高かったほど長く続きます）']],
   ['0.14.0','2026-12-13',['🌀 2周目（深さ9）から、重力源がそれぞれ新しい技を見せます。パルサー＝逆回りの2つ目の灯台（2組が重なると光の輪）、マグネター＝磁力線がちぎれて粒がいっせいに飛び散る、連星＝ときどき合体しそうなほど近づいて撃つ間隔が縮み、光の輪がはじける、ブラックホール＝近づいた星が引きちぎられて弾の帯になる、ワームホール＝少し前にあなたがいた場所に口が開いて弾が出てくる、宇宙ひも＝ひもが大きく振れてあなたの上を通りすぎる、赤い点＝晴れたあとも繭がときどき戻ってくる、偽の真空＝あちこちに小さな泡が生まれてはじける','🌌 3周目からは、ビッグバンのたびに宇宙の物理のルールが変わります：重い宇宙（重力が強い）→ 光の遅い宇宙（弾は遅いが多い）→ 膨張する宇宙（弾が進むほど速くなる）→ 時間のゆがんだ宇宙（重力源の近くで時間が大きく遅れる）。弾の速さと数は2周目の終わりで増やすのをやめました。いまの宇宙は左上の深さの横に出ます']],
   ['0.13.10','2026-12-13',['❤️ 2周目からは、重力源の体力が増えないようにしました（1周目の最後と同じ）。戦いが長く単調になりにくくなります']],
   ['0.13.9','2026-12-13',['🫧 偽の真空：泡が画面の外まで広がりきると、壁が引き返してきて縮み、また広がるようにしました（縮むときは、壁が弾を内側へ押しこみます）。長い戦いでも泡の壁がいつも画面の中を動きます','🌀 連星：重力波の速い弾が、2つの星を結ぶ軸があなたのほうを向いた瞬間に撃たれるようにしました。星の回転と撃つ向きがそろい、ちゃんとあなたのほうへ飛んできます']],
@@ -2393,7 +2394,7 @@ function drawHUD(stop){
   ctx.fillStyle=lg;ctx.fillRect(14,by,96*clamp(tfH/1.6,0,1),3);
   // 励起準位
   const need=power<STREAMS.length?LV[power]:LV[power-1],prev=LV[power-1],pr=power<STREAMS.length?clamp((powerXP-prev)/(need-prev),0,1):1;
-  if(player&&player.ion&&player.ion.ph!==9)txt('電子なし',W-14,by-8,12,'rgba(255,170,170,0.85)','right',500);   // むき出しの核: 光を放てない
+  if(player&&player.ion)txt('電子なし',W-14,by-8,12,'rgba(255,170,170,0.85)','right',500);   // むき出しの核: 光を放てない
   else txt('パワー n='+power,W-14,by-8,12,'rgba(150,255,170,0.85)','right',500);
   ctx.fillStyle='rgba(120,255,140,0.18)';ctx.fillRect(W-110,by,96,3);
   ctx.fillStyle='rgba(130,255,150,0.9)';ctx.fillRect(W-110,by,96*pr,3);
@@ -2980,8 +2981,9 @@ function cruiseUpdate(dt){
    いちばん下まで落ちると、確率の雲がほどけて波になり、静かな和音だけが残る */
 let DEATH=null,lastPow=1;
 function deathStart(){
-  DEATH={t:0,x:player.x,y:player.y,n:0,k:0,pad:null,shown:false,ev:0,tf0:Math.max(0.35,Math.min(1,tfEff))};   // 最後の電子がはじき飛ばされ、捕まえる電子はもうない(準位を落ちる光はない)
-  DEATH.tEnd=0.7+DEATH.n*0.34;DEATH.tRes=DEATH.tEnd+2.8;
+  // 最後の電子がはじき飛ばされ、捕まえる電子はもうない。核はもう光らないが、それまでに放った光(いた準位の色)が、こだまのように1つずつ遠ざかっていく
+  DEATH={t:0,x:player.x,y:player.y,n:Math.max(1,lastPow),k:0,pad:null,shown:false,ev:0,tf0:Math.max(0.35,Math.min(1,tfEff))};
+  DEATH.tEnd=1.1+DEATH.n*0.5;DEATH.tRes=DEATH.tEnd+3.4;
 }
 function deathStop(){if(!DEATH)return;if(DEATH.pad&&ac)softRelease(DEATH.pad,ac.currentTime);DEATH=null}
 function deathUpdate(dt){
@@ -2992,12 +2994,12 @@ function deathUpdate(dt){
   for(let i=parts.length-1;i>=0;i--){const q=parts[i],d=dt*(q.dz?1:Math.max(0.15,slow));q.life+=d;
     if(q.k===0){q.x+=q.vx*d;q.y+=q.vy*d;q.vx*=Math.exp(-2.2*d);q.vy*=Math.exp(-2.2*d)}else if(q.k===2){q.x+=q.vx*d;q.y+=q.vy*d}else q.r=q.r1*Math.sqrt(q.life/q.max);
     if(q.life>q.max){parts[i]=parts[parts.length-1];parts.pop()}}
-  // 電子が1段ずつ落ち、その色の光子を放つ
-  while(D.k<D.n&&D.t>=0.7+D.k*0.34){
+  // それまでに放った光のこだま: いた準位の色の輪が、高い準位から順に、ゆっくり遠ざかっていく
+  while(D.k<D.n&&D.t>=1.1+D.k*0.5){
     const lv=D.n-D.k,c=SPEC[Math.min(SPEC.length-1,lv-1)];
-    parts.push({k:1,x:D.x,y:D.y,r:0,r1:Math.max(W,H)*1.1,life:0,max:3.2,c,dz:1});
-    for(let i=0;i<6;i++){const a=D.k*0.5+i*TAU/6;parts.push({k:2,x:D.x,y:D.y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:0,max:3,c,dz:1})}
-    if(ac&&SET.sound){const p=curChord.p.slice().sort((a,b)=>a-b),m=p[(D.n-1-D.k)%p.length]+24+Math.floor((D.n-1-D.k)/p.length)*12;bell(m,S.now(),0.42,sfxBus,2.6)}
+    parts.push({k:1,x:D.x,y:D.y,r:0,r1:Math.max(W,H)*1.1,life:0,max:4.2,c,dz:1});
+    for(let i=0;i<6;i++){const a=D.k*0.5+i*TAU/6;parts.push({k:2,x:D.x,y:D.y,vx:Math.cos(a)*110,vy:Math.sin(a)*110,life:0,max:3.8,c,dz:1})}
+    if(ac&&SET.sound){const p=curChord.p.slice().sort((a,b)=>a-b),m=p[(D.n-1-D.k)%p.length]+24+Math.floor((D.n-1-D.k)/p.length)*12;bell(m,S.now(),0.34,sfxBus,3.2)}
     D.k++;
   }
   if(D.ev===0&&D.t>=D.tEnd){D.ev=1;   // いちばん下の準位: 雲がほどけ、和音だけが残る
@@ -3005,7 +3007,7 @@ function deathUpdate(dt){
   if(!D.shown&&D.t>=D.tRes){D.shown=true;if(RP)rpEndPanel();else showResult()}
 }
 function drawDeath(){   // むき出しの核だけが残り、その光がゆっくり消えていく
-  const D=DEATH,x=D.x,y=D.y,fall=Math.max(0,1-D.t/(D.tEnd+2.2));
+  const D=DEATH,x=D.x,y=D.y,fall=Math.max(0,1-D.t/(D.tEnd+3.4));
   ctx.globalCompositeOperation='lighter';
   const g=ctx.createRadialGradient(x,y,0,x,y,10);g.addColorStop(0,'rgba(255,170,170,'+(0.55*fall)+')');g.addColorStop(1,'rgba(255,120,120,0)');
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,10,0,TAU);ctx.fill();
@@ -3014,10 +3016,10 @@ function drawDeath(){   // むき出しの核だけが残り、その光がゆ�
 }
 function drawDeathText(){
   const D=DEATH;if(!D||D.t<D.tEnd+0.3)return;
-  const a=Math.min(1,(D.t-D.tEnd-0.3)/1.2);
+  const a=Math.min(1,(D.t-D.tEnd-0.3)/1.6);
   txt('観測終了',W/2,H*0.42,22,'rgba(235,242,255,'+(a*0.95)+')','center',800);
 }
-document.addEventListener('pointerdown',()=>{if(state==='over'&&DEATH&&!DEATH.shown&&DEATH.t>1.2){DEATH.shown=true;if(RP)rpEndPanel();else showResult()}},true);
+document.addEventListener('pointerdown',()=>{if(state==='over'&&DEATH&&!DEATH.shown&&DEATH.t>2.0){DEATH.shown=true;if(RP)rpEndPanel();else showResult()}},true);
 
 /* ---------- 描画のまとめ ---------- */
 function render(rdt){
