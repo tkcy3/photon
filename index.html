@@ -361,8 +361,9 @@ var TKCS = (function(){
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.15.1';
+const VER='0.15.2';
 const CHANGES=[
+  ['0.15.2','2026-12-17',['📝 送るプレイ記録に、遊んだバージョンを入れました（遊んでいる途中で更新されたときも分かるように）']],
   ['0.15.1','2026-12-14',['🕰️ 上の時計が、スマホの時刻やカメラの表示に重なって切れていたのを直しました']],
   ['0.15.0','2026-12-14',['🕰️ 画面のいちばん上に時計と電池の残りを出しました（設定でON／OFF）']],
   ['0.14.1','2026-12-13',['🌠 最後の電子を失ったあとの余韻を長くしました。核だけが残り、それまでに放った光が、いた準位の色の輪になって1つずつゆっくり遠ざかっていきます（パワーが高かったほど長く続きます）']],
@@ -482,7 +483,7 @@ if(!ST.tips)ST.tips={};if(!Array.isArray(ST.found))ST.found=['you','photon'];
 // 試作版(GEODESIC)の最高記録を引き継ぐ
 try{const ob=parseInt(localStorage.getItem('geodesic_best_v1')||'0',10)||0;if(ob>ST.best){ST.best=ob;store(LS_ST,ST)}}catch(e){}
 let G=null;   // 1回の観測(1ゲーム)ぶんの記録
-function blankG(){return{kills:0,bosses:0,maxPow:1,hits:0,sec:0,found:[],nearHor:0,bossHit:0,bossT:0,still:0,moved:0}}
+function blankG(){return{vh:[VER],kills:0,bosses:0,maxPow:1,hits:0,sec:0,found:[],nearHor:0,bossHit:0,bossT:0,still:0,moved:0}}
 let SAT=0,SAB=0;   // 画面の上下の安全な余白(ノッチ・ホームバー)
 function vib(p){if(RP)return;if(SET.vib&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 function OVL(){return $('#ov').classList.contains('on')||!$('#instOv').classList.contains('hidden')}
@@ -2806,7 +2807,7 @@ function restoreSnap(){
   score=d.score||0;lives=d.lives||1;power=d.power||1;powerXP=d.powerXP||0;loop=d.loop||0;grazeTotal=d.grazeTotal||0;worldT=d.worldT||0;
   stepPos=d.stepPos||0;stepIdx=d.stepIdx==null?-1:d.stepIdx;dirPhase=d.dirPhase||'waves';phaseBars=d.phaseBars||0;nextExtend=Math.max(EXT_AT(0),d.nextExtend||0);
   nextBoss=d.nextBoss||'pulsar';fireAcc=d.fireAcc||0;magnetAll=d.magnetAll||0;
-  G=Object.assign(blankG(),d.G||{});
+  G=Object.assign(blankG(),d.G||{});if(!Array.isArray(G.vh))G.vh=[];if(G.vh[G.vh.length-1]!==VER)G.vh.push(VER);/* 遊んだバージョン：途中で更新されたら足していく（2026-12-17 山浦さん） */
   grazeCombo=0;grazeTimer=0;timeF=0;tfEff=0;flash=0;banner=null;moveAcc=0;
   player.x=clamp(player.x,8,W-8);player.y=clamp(player.y,46+SAT,H-16-SAB);
   music.reset();return true;
@@ -2967,7 +2968,7 @@ function isApp(){try{return matchMedia('(display-mode: standalone)').matches||ma
 function sendLog(ev){
   if(!shareOn()||!G)return;
   try{
-    const d={v:VER,id:devId(),ev,score,depth:loop+1,kills:G.kills,bosses:G.bosses,graze:grazeTotal,lv:G.maxPow,hits:G.hits,
+    const d={v:VER,vh:(G.vh||[]).join('>'),id:devId(),ev,score,depth:loop+1,kills:G.kills,bosses:G.bosses,graze:grazeTotal,lv:G.maxPow,hits:G.hits,
       sec:Math.round(G.sec),wsec:Math.round(worldT),ach:achGot(),games:ST.games,app:isApp()?1:0};
     const body=new URLSearchParams();body.append(SHARE_ENTRY,JSON.stringify(d));
     TKCS.post(SHARE_URL, body);   // offline: kept on the phone and sent when the connection is back
