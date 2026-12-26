@@ -2845,7 +2845,7 @@ function restoreSnap(){
   score=d.score||0;lives=d.lives||1;power=d.power||1;powerXP=d.powerXP||0;loop=d.loop||0;grazeTotal=d.grazeTotal||0;worldT=d.worldT||0;
   stepPos=d.stepPos||0;stepIdx=d.stepIdx==null?-1:d.stepIdx;dirPhase=d.dirPhase||'waves';phaseBars=d.phaseBars||0;nextExtend=Math.max(EXT_AT(0),d.nextExtend||0);
   nextBoss=d.nextBoss||'pulsar';fireAcc=d.fireAcc||0;magnetAll=d.magnetAll||0;
-  G=Object.assign(blankG(),d.G||{});if(!Array.isArray(G.vh))G.vh=[];if(G.vh[G.vh.length-1]!==VER)G.vh.push(VER);/* 遊んだバージョン：途中で更新されたら足していく（2026-12-17 ユーザー） */
+  G=Object.assign(blankG(),d.G||{});if(!Array.isArray(G.vh))G.vh=[];if(G.vh[G.vh.length-1]!==VER)G.vh.push(VER);/* 遊んだバージョン：途中で更新されたら足していく（2026-12-17） */
   grazeCombo=0;grazeTimer=0;timeF=0;tfEff=0;flash=0;banner=null;moveAcc=0;
   player.x=clamp(player.x,8,W-8);player.y=clamp(player.y,46+SAT,H-16-SAB);
   music.reset();return true;
