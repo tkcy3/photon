@@ -79,6 +79,7 @@ body.onReplay #menuB,body.onReplay #tip{display:none}
 .chl{color:var(--gold);letter-spacing:.2em;font-size:13px;font-weight:800}
 /* 設定(ほかのゲームと同じ並び) */
 .set .srow{margin:0;padding:10px 2px;border-bottom:1px solid var(--line);text-align:left}
+.srow.lgrow{flex-wrap:wrap;row-gap:6px}.srow.lgrow>span{white-space:nowrap}.srow.lgrow>.seg{margin-left:auto}   /* 言語の行: 入りきらないときはボタンを次の行へ */
 .set .srow small{display:block}
 .rowBtn{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:54px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:800 16px var(--f);padding:0 2px;text-align:left}
 .rowBtn .rs{color:var(--sub);font-weight:500}
@@ -110,6 +111,7 @@ body.onReplay #menuB,body.onReplay #tip{display:none}
 .tSub button{min-height:76px;border:0;border-radius:16px;background:rgba(26,34,72,.88);color:var(--ink);font:800 14px var(--f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 4px}
 .tSub svg{width:26px;height:26px}
 .tSub button{white-space:nowrap;font-size:13px;padding:8px 2px}
+html:not([lang="ja"]) .tSub button{white-space:normal;font-size:11px;letter-spacing:-.2px;line-height:1.15;text-align:center}   /* 英語は語が長いので、タイトル下の5つを小さくし、2行まで折り返す */
 .tMain .btn:not(.pri){background:rgba(26,34,72,.88)}
 #a2hChip{display:flex;width:100%;max-width:380px;margin-top:12px;border-radius:14px;background:rgba(13,19,48,.92);overflow:hidden;text-align:left}
 #a2hChip button{background:none;border:0;color:var(--ink);font-family:var(--f)}
@@ -180,7 +182,7 @@ img.emo{height:1.18em;width:1.18em;vertical-align:-.22em;display:inline-block;po
   <div class="tSub">
     <button id="tGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>図鑑</button>
     <button id="tRep"><span style="font-size:24px;line-height:26px">🎬</span>リプレイ</button>
-    <button id="tAch"><span style="font-size:24px;line-height:26px">🏆</span>実績</button>
+    <button id="tAch"><span style="font-size:24px;line-height:26px">🏆</span><span data-t="実績##tile">実績</span></button>
     <button id="tSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>設定</button>
     <button id="tHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.7 2.7c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg>遊び方</button>
   </div>
@@ -198,6 +200,7 @@ img.emo{height:1.18em;width:1.18em;vertical-align:-.22em;display:inline-block;po
   </div>
 </div>
 <div class="ov" id="ov"><div class="panel" id="pn"></div></div>
+<span id="lgJa" lang="ja" hidden>日本語</span><!-- 言語の切りかえボタンの「日本語」(どの言語の画面でも日本語のまま) -->
 <script>
 /* 全体の音量(6本共通): スマホゲームの目安(-18 LUFS前後)に近づけるため、出口で約6dB(2倍)上げる。
    BGMも効果音も同じだけ上がるのでバランスは変わらない。上限をこえて音が割れないよう、最後にリミッターをかける */
@@ -273,6 +276,201 @@ var EMO = (function(){
 /*EMO-END*/
 </script>
 <script>
+/*TKL-BEGIN*/
+/* ===== 表示する言語（全ゲーム共通。どのゲームにも同じものを入れる） =====
+   - 端末の言語（navigator.languages）を前から見て、最初に見つかった対応言語。どれもなければ英語
+   - 設定で変えたときだけ tkcy3_lang に覚える（全ゲームで共通）。変えたらページを開き直す
+   - 日本語の文がそのまま鍵。TKL.t('クリア {0} 回', n) のように書き、{0}{1}… に数字などを差し込む
+   - 同じ日本語で訳し分けたいときは「戻る##undo」のように ## のうしろに印を付ける（画面には出ない）
+   - 画面に直接書いた文（HTML）は TKL.dom(要素) がまとめて置きかえる。訳し分けは data-t="戻る##undo"
+   - TKL.home：自分の公開ページ（github.io）で開いているか。itch.io などでは一覧へ戻る・インストール・記録の送信を出さない */
+var TKL = (function(){
+  var KEY = 'tkcy3_lang', ALL = ['ja', 'en'], D = {};
+  function pref(){ try { var v = localStorage.getItem(KEY); return ALL.indexOf(v) >= 0 ? v : 'auto'; } catch(e) { return 'auto'; } }
+  function pick(){
+    var p = pref(), a = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+    if (p !== 'auto') return p;
+    for (var i = 0; i < a.length; i++) { var c = String(a[i]).toLowerCase().split('-')[0]; if (ALL.indexOf(c) >= 0) return c; }
+    return 'en';
+  }
+  var lang = pick(); document.documentElement.lang = lang;
+  function add(l, o){ var d = D[l] || (D[l] = {}); for (var k in o) d[k] = o[k]; }
+  function t(s){
+    var a = arguments, r = lang === 'ja' ? s : D[lang] && D[lang][s];
+    if (r === undefined) { r = s; try { console.warn('TKL: 訳がありません', s); } catch(e) {} }
+    return r.replace(/##\w+$/, '').replace(/\{(\d)\}/g, function(m, i){ var v = a[+i + 1]; return v === undefined ? m : v; });
+  }
+  var JA = /[ぁ-んァ-ヶ一-龠]/;
+  function dom(root){
+    if (lang === 'ja') return;
+    var w = document.createTreeWalker(root, 4), n, l = [];
+    while ((n = w.nextNode())) l.push(n);
+    l.forEach(function(x){
+      var p = x.parentNode; if (/^(SCRIPT|STYLE)$/.test(p.nodeName) || p.hasAttribute('lang') || !JA.test(x.data)) return;
+      var s = x.data.trim(); x.data = x.data.replace(s, function(){ return t(p.getAttribute('data-t') || s); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[aria-label],[alt],[title],[placeholder]'), function(e){
+      ['aria-label', 'alt', 'title', 'placeholder'].forEach(function(k){ var v = e.getAttribute(k); if (v && JA.test(v)) e.setAttribute(k, t(v)); });
+    });
+  }
+  function set(v){ try { if (ALL.indexOf(v) >= 0) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); sessionStorage.setItem('tkcy3_langsw', '1'); } catch(e) {} location.reload(); }
+  /* 言語を変えて開き直した直後か（そのときはインストールの案内を出し直さない）。1回読むと消える */
+  function switched(){ try { var v = sessionStorage.getItem('tkcy3_langsw'); sessionStorage.removeItem('tkcy3_langsw'); return !!v; } catch(e) { return false; } }
+  return {lang:lang, pref:pref, set:set, switched:switched, add:add, t:t, dom:dom, home:/(^|\.)github\.io$/.test(location.hostname)};
+})();
+/*TKL-END*/
+var T = TKL.t;   // 画面の文はすべて T('日本語') を通す(日本語の文が辞書の鍵。英語は下の TKL.add)
+TKL.add('en', {
+  /* 重力源（ボス） */
+  'パルサー': 'Pulsar', '灯台のように回る、光の拍動': 'A pulse of light, spinning like a lighthouse',
+  '連星': 'Binary Star', 'ふたつの星が、重力の波を奏でる': 'Two stars playing waves of gravity',
+  'ブラックホール': 'Black Hole', '光さえ逃れられない、時空の底': 'The bottom of spacetime, where not even light escapes',
+  'マグネター': 'Magnetar', '一瞬の電波が、宇宙を渡る': 'A split-second radio flash crosses the cosmos',
+  'ワームホール': 'Wormhole', '入口と出口で、時間がずれている': 'Its two mouths are out of step in time',
+  '宇宙ひも': 'Cosmic String', '宇宙のはじまりに残った、時空の傷あと': 'A scar in spacetime left from the birth of the universe',
+  '赤い点': 'Little Red Dot', '若すぎる巨人が、繭の中で育つ': 'A giant too young for its age, growing in a cocoon',
+  '偽の真空': 'False Vacuum', 'この世の摂理が、書きかわる': 'The laws of this world are rewritten',
+  /* 重力源の段階 */
+  '自転がさらに速まる': 'Its spin speeds up even more', '灯台が狂ったように回る': 'The lighthouse whirls like mad',
+  '磁力線がつなぎかわる': 'The field lines reconnect', '星震が止まらない': 'The starquakes won’t stop',
+  'ふたつの星が近づいていく': 'The two stars draw closer', '合体の直前、重力波が高鳴る': 'Just before they merge, the gravitational waves soar',
+  '両極からジェットが噴き出す': 'Jets burst from both poles', '光子球があふれ出す': 'The photon sphere spills over',
+  'のどが揺らぎはじめる': 'The throat begins to waver', '時間のずれが広がっていく': 'The time gap keeps widening',
+  'ひもが激しく波打つ': 'The string thrashes wildly', '輪が次々にちぎれる': 'Loops break off one after another',
+  '強い風が吹き荒れる': 'Fierce winds rage', '限界をこえて輝く': 'It shines past its limit',
+  '泡が加速していく': 'The bubble picks up speed', '泡の壁がくずれはじめる': 'The bubble wall begins to crumble',
+  /* 宇宙（3周目から） */
+  '重い宇宙': 'Heavy Universe', '重力が強い。弾もあなたもよく曲がり、暗黒物質の穴が多い': 'Strong gravity. Bullets and you bend more, and dark matter wells are common',
+  '光の遅い宇宙': 'Slow-Light Universe', '弾は遅いが数が多く、色の変化が強い': 'Bullets are slower but more numerous, with stronger color shifts',
+  '膨張する宇宙': 'Expanding Universe', '弾は進むほど速くなる': 'Bullets speed up the farther they travel',
+  '時間のゆがんだ宇宙': 'Time-Warped Universe', '重力源の近くで時間が大きく遅れる': 'Time slows sharply near the gravity source',
+  /* ゲーム中の表示 */
+  '時空の深さ {0}': 'Spacetime Depth {0}', '重力源を観測しきった': 'Gravity source fully observed',
+  '重力異常 — {0}': 'Gravity Anomaly — {0}', 'ビッグバン': 'Big Bang',
+  'ここは「{0}」 — {1}': 'Welcome to the {0} — {1}',
+  '{0}周目の宇宙では、重力源がそれぞれ新しい技を見せる': 'In universe #{0}, every gravity source shows new moves',
+  '宇宙はさらに速く、濃くなっていく': 'The universe grows faster and denser',
+  '電子をひとつ捕まえた': 'Caught an electron', '光は、まだ尽きない': 'The light isn’t out yet',
+  '深さ {0}・{1}': 'Depth {0} · {1}', '深さ {0}': 'Depth {0}', 'かすり ×{0}': 'Graze ×{0}',
+  'そのときの速さ ×{0}': 'Speed then ×{0}', '時の流れ ×{0}': 'Time flow ×{0}',
+  '電子なし': 'No electron', 'パワー n={0}': 'Power n={0}', '— 静止 —': '— Still —', '観測終了': 'Observation Over',
+  '観測を再開': 'Observation resumed',
+  /* 実績 */
+  '灯台を消す': 'Lights Out', '1度も当たらずに、パルサーを倒す': 'Defeat the Pulsar without getting hit',
+  '重力波をこえて': 'Riding the Waves', '1度も当たらずに、連星を倒す': 'Defeat the Binary Star without getting hit',
+  '磁場をくぐって': 'Through the Field', '1度も当たらずに、マグネターを倒す': 'Defeat the Magnetar without getting hit',
+  '光の届かぬ底': 'Where Light Can’t Reach', 'ブラックホールを倒す': 'Defeat the Black Hole',
+  '事象の地平面の外で': 'Outside the Event Horizon', '1度も当たらずに、ブラックホールを倒す': 'Defeat the Black Hole without getting hit',
+  '時空のトンネル': 'Spacetime Tunnel', '1度も当たらずに、ワームホールを倒す': 'Defeat the Wormhole without getting hit',
+  'ひもを弾く': 'Pluck the String', '1度も当たらずに、宇宙ひもを倒す': 'Defeat the Cosmic String without getting hit',
+  '繭の中の巨人': 'Giant in the Cocoon', '1度も当たらずに、赤い点を倒す': 'Defeat the Little Red Dot without getting hit',
+  '偽の真空を倒し、新しい宇宙を始める': 'Defeat the False Vacuum and start a new universe',
+  '摂理を守りぬく': 'Keeper of the Laws', '1度も当たらずに、偽の真空を倒す': 'Defeat the False Vacuum without getting hit',
+  'すべてのスペクトル': 'Full Spectrum', 'パワー n=7 のまま、重力源を倒す': 'Defeat a gravity source while at Power n=7',
+  '無傷の観測': 'Flawless Observation', '1度も当たらずに、時空の深さ4にたどりつく': 'Reach Spacetime Depth 4 without getting hit',
+  '宇宙の深淵': 'Cosmic Abyss', 'ブラックホールをこえて、時空の深さ5にたどりつく': 'Get past the Black Hole and reach Spacetime Depth 5',
+  'ひとめぐり': 'Full Circle', '8つの重力源をこえて、時空の深さ9にたどりつく': 'Get past all 8 gravity sources and reach Spacetime Depth 9',
+  'ふためぐり': 'Second Circle', '時空の深さ17にたどりつく': 'Reach Spacetime Depth 17',
+  '時の果て': 'End of Time', '時空の深さ25にたどりつく': 'Reach Spacetime Depth 25',
+  '300,000点': '300,000 Points', '1回の観測で300,000点': 'Score 300,000 in one observation',
+  '1,000,000点': '1,000,000 Points', '1回の観測で1,000,000点': 'Score 1,000,000 in one observation',
+  '3,000,000点': '3,000,000 Points', '1回の観測で3,000,000点': 'Score 3,000,000 in one observation',
+  '10,000,000点': '10,000,000 Points', '1回の観測で10,000,000点': 'Score 10,000,000 in one observation',
+  'ハミング': 'Humming', '1回の観測で50回かすめる': 'Graze 50 times in one observation',
+  'スキャット': 'Scat', '1回の観測で200回かすめる': 'Graze 200 times in one observation',
+  '宇宙の合唱': 'Cosmic Choir', '1回の観測で500回かすめる': 'Graze 500 times in one observation',
+  '千の光': 'A Thousand Lights', 'これまでに1,000体倒す': 'Defeat 1,000 in total',
+  '光の洪水': 'Flood of Light', 'これまでに5,000体倒す': 'Defeat 5,000 in total',
+  '光の海': 'Sea of Light', 'これまでに20,000体倒す': 'Defeat 20,000 in total',
+  '観測者': 'Observer', '10回遊ぶ': 'Play 10 times',
+  'ベテラン観測者': 'Veteran Observer', '50回遊ぶ': 'Play 50 times',
+  '観測所のぬし': 'Master of the Observatory', '100回遊ぶ': 'Play 100 times',
+  '3日間の観測': 'Three Days of Watching', '3日間遊ぶ': 'Play on 3 days',
+  '1週間の観測': 'A Week of Watching', '7日間遊ぶ': 'Play on 7 days',
+  '宇宙図鑑': 'Cosmic Atlas', '図鑑をすべて埋める': 'Fill in the whole atlas',
+  '凍った宇宙': 'Frozen Universe', '観測中に、指を止めたまま1分ながめる': 'During an observation, hold still and watch for 1 minute',
+  '地平線すれすれ': 'Skimming the Horizon', 'ブラックホールの地平線のすぐそばを、無事に通りぬける': 'Pass right by the Black Hole’s horizon and survive',
+  '光速撃破': 'Light-Speed Takedown', '連星を、あらわれてから世界の時間で25秒以内に倒す': 'Defeat the Binary Star within 25 seconds of world time after it appears',
+  '最後の光': 'The Last Light', '残り1機で、ブラックホールを倒す': 'Defeat the Black Hole with 1 life left',
+  '夜ふけの観測': 'Late-Night Observation', '午前0時から4時のあいだに遊ぶ': 'Play between midnight and 4 a.m.',
+  '🏆 実績を達成': '🏆 Achievement unlocked', '🏆 実績': '🏆 Achievements', 'シークレット': 'Secret',
+  'アイコンをタップすると、くわしく見られます': 'Tap an icon for details', 'シークレット実績。宇宙のどこかで見つかるかも': 'A secret achievement. Maybe you’ll find it somewhere in the universe.',
+  /* 図鑑 */
+  '図鑑': 'Atlas', '観測したもの {0} / {1}': 'Observed {0} / {1}', 'まだ観測していない': 'Not observed yet',
+  'あなた': 'You', 'あなた(光を放つ原子)': 'You (an atom that gives off light)',
+  'エネルギーを集めると電子が高い準位へ跳ね上がり、落ちるたびに光子を放つ。動けば波のように揺らぎ、止まれば一点の粒になる。': 'Collect energy and your electron jumps to a higher level, giving off a photon each time it falls back. Move and you ripple like a wave; stop and you become a single point.',
+  '光子': 'Photon', 'あなたが撃ち出す光のつぶ。色は水素のスペクトル線。重力のそばでは、ほかの何よりも大きく曲がる。': 'The grains of light you fire. Their colors are the spectral lines of hydrogen. Near gravity they bend more than anything else.',
+  'エネルギー量子': 'Energy Quantum', '倒した粒子が残す、ひとかけらのエネルギー。集めるほどパワー（電子の準位）が上がり、光子の扇が広がる。': 'A crumb of energy left by a defeated particle. The more you collect, the higher your power (electron level) and the wider your fan of photons.',
+  '陽電子': 'Positron', '電子を鏡に映した反物質。プラスの電荷から電場が湧き出す。倒すと対消滅し、2本のガンマ線が正反対へ飛び去る。': 'Antimatter, the electron’s mirror image. An electric field wells up from its positive charge. Defeat it and it annihilates, sending two gamma rays flying in opposite directions.',
+  '陽子': 'Proton', '赤・緑・青の色荷をもつ3つのクォークを、波打つグルーオンがつないでいる。三つ子のように隊列を組んでやってくる。': 'Three quarks with red, green and blue color charge, bound by rippling gluons. They arrive in formation, like triplets.',
+  '荷電粒子': 'Charged Particle', '磁場の中でらせんを描いて走る。通り道に、泡箱の飛跡のような弾を落としていく。': 'It spirals through the magnetic field, dropping bullets along its path like tracks in a bubble chamber.',
+  '原子': 'Atom', '陽子と中性子の核を、3本の電子軌道が囲む。しばらく居すわって、拍に合わせて輪の弾を放つ。': 'A nucleus of protons and neutrons ringed by three electron orbits. It lingers a while, firing rings of bullets on the beat.',
+  'スピン粒子': 'Spin Particle', '自転の向きを示す矢印が、すりこぎのように首をふる。あなたを狙って、弾を一列に撃ちこむ。': 'Its spin arrow wobbles like a top. It aims at you and fires bullets in a line.',
+  '暗黒物質': 'Dark Matter', '光を出さない、見えない重力のかたまり。空間のゆがみと、背景の星のゆがみだけが、その居場所を教えてくれる。ふいに現れて沈み込み、しばらくすると元に戻る。大きく浅い穴と、小さく深い穴がある。': 'An invisible clump of gravity that gives off no light. Only the warping of space and of the stars behind it gives away where it is. It appears suddenly, sinks in, and after a while fades back. Some wells are wide and shallow, others small and deep.',
+  '灯台のように回る中性子星。回転する光のビームが、曲の拍を刻む。': 'A neutron star that spins like a lighthouse. Its sweeping beams of light keep the beat of the music.',
+  '回り合うふたつの星。ひと回りごとに重力波が広がり、時空のマス目と弾をゆらす。': 'Two stars circling each other. Each orbit sends out gravitational waves that shake the spacetime grid and the bullets.',
+  '光さえ逃れられない時空の底。降着円盤の弾が渦を巻き、地平線のふちではホーキング放射の粒が生まれる。': 'The bottom of spacetime, where not even light escapes. Bullets swirl in its accretion disk, and particles of Hawking radiation are born at the edge of the horizon.',
+  '地球の磁場の千兆倍をこえる磁場をもつ中性子星。一瞬だけ光る電波「高速電波バースト」の出どころの一つとわかってきたが、すべての正体はまだ謎。閃光は宇宙を渡るうちに、高い周波数(青)ほど先に、低い周波数(赤)ほど遅れて届く。電気を帯びた弾は磁場でくるりと曲がるが、電気をもたない光子はまっすぐ進む。': 'A neutron star whose magnetic field is over a quadrillion times Earth’s. It is now known to be one source of fast radio bursts, split-second flashes of radio waves, though what causes them all is still a mystery. As a flash crosses the cosmos, higher frequencies (blue) arrive first and lower ones (red) lag behind. Charged bullets curl in the magnetic field, but photons, which carry no charge, fly straight.',
+  '離れた2つの場所をつなぐ時空のトンネル。相対論の方程式には解があるが、通り抜けられる形で保つには「負のエネルギー」をもつ物質がいり、実在するかはわからない。入ったものは、もう一方の口から出てくる。口どうしの時間がずれていると、入る前のものが先に出てくる。光子が通り抜けるたびに、のどは不安定になる。': 'A spacetime tunnel linking two distant places. Relativity’s equations allow it, but keeping it open enough to pass through would need matter with “negative energy”, and no one knows whether it exists. Whatever goes in comes out the other mouth. If the mouths are out of step in time, things can come out before they went in. Each photon that passes through makes the throat less stable.',
+  '宇宙が冷えて固まるときに残ったかもしれない、細くて重い時空の傷あと。予言されているが、まだ見つかっていない。引き寄せる力はないのに、まわりの空間がくさび形に欠けていて、向こう側のものが2重に見え、またいだものは位置が飛ぶ。ひもの折れ目からは重力波が出る。ちぎれた輪が縮んでつぶれると、重い穴が生まれるかもしれない。': 'A thin, heavy scar in spacetime that may have been left as the universe cooled and set. Predicted but never found. It doesn’t pull on anything, yet a wedge of space around it is missing, so things behind it appear twice and anything that crosses it jumps in position. Its kinks give off gravitational waves. A broken-off loop that shrinks and collapses might form a heavy well.',
+  '赤い点(リトル・レッド・ドット)': 'Little Red Dot',
+  'ウェッブ宇宙望遠鏡が初期の宇宙に見つけた、小さく赤い天体。ブラックホールのようなのにX線がほとんど出ず、明るさも揺らがない。濃いガスの繭に包まれて急成長する巨大ブラックホールだとする説が出ているが、まだ決着はついていない。繭が晴れると青いクエーサーがあらわれ、ジェットはこちらを向いたときだけまぶしく光る。': 'Small red objects the Webb Space Telescope found in the early universe. They look like black holes, yet give off almost no X-rays and don’t flicker. One idea is that they are giant black holes growing fast inside a thick cocoon of gas, but the question isn’t settled yet. When the cocoon clears, a blue quasar appears, and its jet blazes only when it points our way.',
+  'ヒッグス粒子とトップクォークの質量の測定は、今の宇宙の真空が、いちばん安定な状態ではない「準安定」である可能性を示している。どこかで本当の真空の泡が生まれると、光に近い速さで広がり、中では物理法則そのものが変わる。泡の壁を抜けた弾は、法則の違う真空で2つに分かれる。泡の中には暗黒の穴が湧き、何もないところから粒子が対になって生まれる。倒すと、新しい宇宙が始まる。': 'Measurements of the Higgs boson and top quark masses suggest that today’s vacuum may not be the most stable state, only a “metastable” one. If a bubble of true vacuum forms somewhere, it spreads at nearly the speed of light, and inside it the laws of physics themselves change. Bullets that cross the bubble wall split in two in the vacuum with different laws. Dark wells spring up inside the bubble, and particles are born in pairs out of nothing. Defeat it and a new universe begins.',
+  /* メニュー・設定 */
+  'メニュー': 'Menu', 'メニューを開いているあいだ、宇宙は止まっています': 'The universe is paused while the menu is open',
+  '遊び方': 'How to play', '設定': 'Settings', '実績': 'Achievements', '実績##tile': 'Achieve\u00ADments', 'タイトルへ': 'Title', '観測をやめる': 'End observation',
+  '✕ 閉じる': '✕ Close', '観測をやめる?': 'End this observation?', 'この観測はここで終わりになります': 'This observation will end here.',
+  '続ける': 'Keep playing', 'やめる': 'Cancel', '戻る': 'Back', '閉じる': 'Close',
+  'BGMを消す': 'Turn music off', 'BGMをつける': 'Turn music on',
+  '🌐 言語': '🌐 Language', '自動': 'Auto', '効果音': 'Sound', '振動': 'Vibration', '時計': 'Clock',
+  '📋 更新内容': '📋 What’s new', 'プレイ記録を送る': 'Send play data', '送信内容について ›': 'What we send ›',
+  '📲 ホーム画面に追加': '📲 Add to Home Screen', '記録のリセット': 'Reset records', 'リセット': 'Reset', 'すべて初期化': 'Reset everything', '初期化': 'Reset all',
+  'ベスト・図鑑・実績・プレイ回数・リプレイと、途中の観測を消しますか?': 'Erase your best score, atlas, achievements, games played, replays and any observation in progress?',
+  '(設定はそのまま)': '(Settings are kept)', '消す': 'Erase', '記録も設定も、すべて最初の状態に戻しますか?': 'Reset all records and settings to the start?',
+  /* 遊び方 */
+  '指をすべらせて動く': 'Slide your finger to move', '動いたぶんだけ、宇宙の時間が進む。速く動けば早送り': 'Time in the universe moves only as much as you do. Move fast to fast-forward.',
+  '指を止めると、宇宙も止まる': 'Stop your finger and the universe stops', '点線は弾がこれから進む道。ゆっくり考えてよけよう': 'Dotted lines show where bullets are headed. Take your time and dodge.',
+  '当たり判定は、まん中の点だけ': 'Only the dot in the center can be hit', '残機がなくなると観測終了': 'Run out of lives and the observation ends',
+  '近づく弾は青、遠ざかる弾は赤': 'Approaching bullets are blue, receding ones red', '色で、危ない弾がひと目でわかる': 'The color shows the dangerous ones at a glance',
+  '緑の菱形を集める': 'Collect green diamonds', 'パワーが上がって、撃てる光子が増える': 'Your power rises and you fire more photons',
+  '重い天体は、なんでも引き寄せる': 'Heavy objects pull on everything', '弾も光子も、あなたも曲がる。光子を曲げて当てよう': 'Bullets, photons and you all bend. Curve your photons to hit.',
+  '弾をかすめる': 'Graze bullets', '点が入り、宇宙が歌い出す': 'You score points and the universe starts to sing',
+  'ブラックホールのまん中はさけて': 'Keep away from the center of a black hole', '地平線に落ちるとミス': 'Fall past the horizon and you lose a life',
+  /* はじめての案内 */
+  '指をすべらせて動こう': 'Slide your finger to move', '動いたぶんだけ、宇宙の時間が進む': 'Time moves only as much as you do',
+  '点線は、弾がこれから進む道': 'Dotted lines show where bullets are headed',
+  '緑の菱形はエネルギー': 'Green diamonds are energy', '集めるとパワーが上がり、光子が増える': 'Collect them to power up and fire more photons',
+  '暗黒物質がひそんでいる': 'Dark matter is lurking', '弾も光も、あなたも引き寄せる': 'It pulls on bullets, light and you',
+  'かすめると、宇宙が歌う': 'Graze and the universe sings', 'ギリギリでよけるほど点が入る': 'The closer the dodge, the more points',
+  '重力源があらわれた': 'A gravity source has appeared', '重いものほど、まわりの時間はゆっくり流れる': 'The heavier it is, the slower time flows around it',
+  /* 結果 */
+  '{0}分{1}秒': '{0}m {1}s', 'もう一度': 'Play again', '🎉 最高記録': '🎉 New best',
+  '到達した深さ': 'Depth reached', '倒した粒子': 'Particles defeated', 'かすった回数': 'Grazes', '最高のパワー': 'Top power', '観測していた時間': 'Time observed',
+  'はじめて観測したもの': 'Observed for the first time',
+  /* タイトル */
+  ' ・ 更新内容を見る': ' ・ See what’s new', 'いちばん深く': 'Deepest', '続きから': 'Continue', '新しく始める': 'New game',
+  '途中の観測は終わりになります': 'Your observation in progress will end.', '始める': 'Start', '‹ 一覧': '‹ Games',
+  /* ホーム画面に追加 */
+  'ホーム画面に追加': 'Add to Home Screen', '全画面ですぐ遊べる': 'Play full screen, instantly',
+  'ホーム画面にアイコンを追加して': 'Add the icon to your home screen', 'アプリとして遊びましょう': 'and play it like an app',
+  '全画面で遊べます': 'Play in full screen', 'アイコンをタップするだけで、すぐ起動': 'Starts right away with one tap',
+  '電波がないところでも遊べます': 'Works even without a connection', '今はブラウザで遊ぶ': 'Play in the browser for now',
+  'Chromeの右上 ⋮ から': 'From ⋮ at the top right of Chrome', '✅ 追加しました': '✅ Added',
+  'ホーム画面の PHOTON のアイコンから開いてください': 'Open PHOTON from its icon on your home screen', 'このままブラウザで遊ぶ': 'Keep playing in the browser',
+  '✅ もう入っています': '✅ Already installed', 'ホーム画面かアプリ一覧の PHOTON から開いてください': 'Open PHOTON from your home screen or app list',
+  /* リプレイ */
+  'リプレイ': 'Replays', 'リプレイ — {0}': 'Replay — {0}', 'リプレイ — 時空の深さ {0}': 'Replay — Spacetime Depth {0}',
+  'スワイプで早送り・巻き戻し': 'Swipe to fast-forward or rewind', '❚❚ 一時停止': '❚❚ Paused',
+  '← 巻き戻し　　スワイプ　　早送り →': '← Rewind　　Swipe　　Forward →', 'タップで一時停止': 'Tap to pause',
+  '✕ もどる': '✕ Back', 'リプレイ終了': 'Replay Over', 'この場面をもう一度': 'Watch this scene again', 'ほかの場面を選ぶ': 'Pick another scene',
+  '点数 {0} ・ 深さ {1}': 'Score {0} ・ Depth {1}',
+  '点数の高い3回の観測が残ります。止まって考えていた時間は消え、宇宙の時間 ×1 で流れます': 'Your 3 highest-scoring observations are kept. Time you spent standing still is cut, and it plays at universe time ×1.',
+  'まだリプレイがありません。これからの観測のうち、点数の高い3回ぶんが自動で残ります': 'No replays yet. Your 3 highest-scoring observations from now on will be saved automatically.',
+  '読み込み中…': 'Loading…', '読み込めませんでした': 'Couldn’t load',
+  '前の版(v{0})で遊んだ部分があります。その部分は少しずれることがあります': 'Part of this was played on an earlier version (v{0}). That part may drift a little.',
+  'どこから見る？': 'Watch from where?', 'もどる': 'Back'
+});
+TKL.dom(document.body);   // 画面に直接書いた文(HTML)を置きかえる
 /*TKCS-BEGIN*/
 /* ===== プレイ記録の送信の同意（tkcy3.github.io の全ゲーム共通。どのゲームにも同じものが入っています） =====
    - 答えは1つだけ保存し、ポータルとすべてのゲームで共有する（どこで答えても全部に反映）
@@ -285,13 +483,14 @@ var EMO = (function(){
      遊んだ時刻は qt に入る（フォームの受信時刻は「送れた時刻」になるため）。同意をやめた人の、ためていた記録は捨てる */
 var TKCS = (function(){
   var KEY = 'tkcy3_consent_v1', SHARE = 'tkcy3_share', CS_VER = 7;
+  var OFF = !/(^|\.)github\.io$/.test(location.hostname);   // 自分の公開ページ以外（itch.io など）では、聞かない・送らない
   function lsGet(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e) {} }
   function rec(){ try { return JSON.parse(lsGet(KEY) || 'null'); } catch(e) { return null; } }
   function write(ok){ lsSet(KEY, JSON.stringify({v:CS_VER, ok:ok ? 1 : 0, at:Date.now()})); lsSet(SHARE, ok ? '1' : '0'); }
   function agreed(){ var c = rec(); return !!(c && c.ok && (c.v || 1) >= CS_VER); }
-  function needAsk(){ var c = rec(); return !c || (c.ok && (c.v || 1) < CS_VER); }
-  function on(){ return agreed() && lsGet(SHARE) !== '0'; }
+  function needAsk(){ var c = rec(); return !OFF && (!c || (c.ok && (c.v || 1) < CS_VER)); }
+  function on(){ return !OFF && agreed() && lsGet(SHARE) !== '0'; }
   /* ---- the few lines about the agreement itself, kept on the game portal's sheet ---- */
   var META_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSenbltEWiWROUqsu99Ciqdh7uCLVHBIC84yF_Ad0k8K8kuF9g/formResponse', META_ENTRY = 'entry.20824307';
   function appName(){ var m = location.pathname.match(/^\/([^\/]+)\//); return m ? m[1] : 'portal'; }
@@ -319,12 +518,13 @@ var TKCS = (function(){
   }
   /* post(url, body): a game's play record. always: true for the few lines about the agreement itself */
   function post(url, body, always){
+    if (OFF) return;
     var b = String(body);
     if (navigator.onLine === false) { var q = qGet(); q.push({u:url, b:stamp(b), a:always ? 1 : 0}); qSet(q); return; }
     rawSend(url, b);
   }
   function flush(){
-    if (navigator.onLine === false) return;
+    if (OFF || navigator.onLine === false) return;
     var q = qGet(); if (!q.length) return; lsSet(QK, '[]');
     q.forEach(function(x){ if (x.a || on()) rawSend(x.u, noText(x.b)); });   // records of someone who has since said no are dropped
   }
@@ -369,6 +569,32 @@ var TKCS = (function(){
     + '#tkcsOv .tk2{display:none}#tkcsOv .more .tk1{display:none}#tkcsOv .more .tk2{display:block}'
     + '#tkcsOv .more .tf{border-top:1px solid rgba(0,0,0,.08);box-shadow:0 -8px 14px -10px rgba(0,0,0,.35);padding-top:10px}'
     + '@media (prefers-color-scheme:dark){#tkcsOv .tkcs{background:#2f3338;color:#eceae5}#tkcsOv .more .tf{border-top-color:rgba(255,255,255,.08)}#tkcsOv h3{color:#e0b060}#tkcsOv .n{color:#d5d2cb;border-color:#6d7178}}';
+  /* 英語の文。日本語を直したら、同じ更新でここも直す（鍵が日本語の文なので、直し忘れると訳なしになる） */
+  if (window.TKL) TKL.add('en', {
+    '📝 プレイ記録を送ってもいいですか？': '📝 Share your play data?',
+    '説明の内容を新しくしたので、もう一度だけ確認させてください。': 'We’ve updated this notice, so please check it one more time.',
+    '名前・連絡先・位置情報など個人を特定できる情報や、入力した文字は送りません。': 'We never send your name, contact details, location or anything else that identifies you, or any text you type.',
+    '送るのは、どのゲームをどう遊んだか（点数・時間・端末ごとのランダムな番号など）です。ゲームの調整・改善のためだけに使います。': 'We only send which game you played and how it went (score, time, a random number for this device, and so on). It’s used only to tune and improve the games.',
+    'どちらを選んでも、同じように遊べます。あとから設定で変えられます（全ゲーム共通）。': 'The game plays the same either way. You can change this later in Settings (shared by all our games).',
+    '「送信しない」も、選んだことだけは記録します': 'If you choose “Don’t send”, only that choice is recorded.',
+    'くわしく見る ›': 'See details ›',
+    '📝 プレイ記録の送信について': '📝 About play data',
+    '送らないもの': 'What we don’t send',
+    '名前・連絡先・位置情報など、個人を特定できる情報は送りません。': 'We don’t send your name, contact details, location or anything else that identifies you.',
+    '入力した文字（ゲームの中で付けた名前・お題・チャットなど）、写真、スマホの中の情報も送りません。': 'We also don’t send text you type (in-game names, prompts, chat and so on), photos, or anything stored on your phone.',
+    '送るもの': 'What we send',
+    'どのゲームをどう遊んだか（遊び方・結果・操作・時間）と、ゲームのバージョンや端末ごとのランダムな番号です。': 'Which game you played and how (mode, result, actions, time), plus the game version and a random number for this device.',
+    '約束': 'Our promises',
+    'ゲームの調整・改善のためだけに使います': 'It’s used only to tune and improve the games',
+    'Googleフォームで受け取り、作者の非公開の表に保存します。集計にAIを使うほかは、第三者に渡しません': 'It’s received through Google Forms and kept in the author’s private spreadsheet. Apart from using AI to analyze it, it isn’t shared with third parties',
+    'この範囲の中で、細かい項目が変わることがあります。そのときは聞き直さず、「更新内容」でお知らせします': 'Small details may change within this scope. We’ll note that in “What’s new” without asking again',
+    '「送らないもの」や、ここにない種類の記録を送るとき、使いみちや送り先を変えるときは、もう一度確認します': 'We’ll ask again before sending anything listed under “What we don’t send” or any other new kind of data, or changing how it’s used or where it goes',
+    '答えは設定からいつでも変えられます。「送信しない」のときは、そう選んだことと、どのゲームで選んだかだけを記録します': 'You can change your answer any time in Settings. If you choose “Don’t send”, only that choice and the game you made it in are recorded',
+    '上記の内容を確認しました': 'I’ve read the above',
+    '同意して送信する': 'Agree and send',
+    '送信しない': 'Don’t send',
+    '‹ もどる': '‹ Back'
+  });
   var ov = null, after = null;
   /* 最初の画面は要点だけ。全部の内容は「くわしく見る」の画面(tk2)に置く。「送るもの」の範囲を超える記録・個人を特定できる情報・入力した文字を足すとき、使いみちや送り先を変えるときだけ、両方を直して CS_VER を上げる（範囲の中で項目が増減するだけなら上げず、更新内容に書く） */
   function page(more){ ov.querySelector('.tkcs').classList.toggle('more', more); ov.querySelector('.tb').scrollTop = 0; }
@@ -397,6 +623,7 @@ var TKCS = (function(){
       + '<button class="y" id="tkcsYes" disabled>同意して送信する</button>'
       + '<button class="n" id="tkcsNo">送信しない</button></div>'
       + '<div class="tk2"><button class="y" id="tkcsBack">‹ もどる</button></div></div></div>';
+    if (window.TKL) TKL.dom(ov);
     document.body.appendChild(ov);
     var chk = ov.querySelector('#tkcsChk'), yes = ov.querySelector('#tkcsYes');
     chk.onchange = function(){ yes.disabled = !chk.checked; };
@@ -430,124 +657,114 @@ var TKCS = (function(){
     else if (!was && want) { report({ev:'consent', ok:1, how:'on'}); instCheck(); }
     if (cb) cb(want);
   }
-  return {ver:CS_VER, agreed:agreed, needAsk:needAsk, on:on, open:open, setShare:setShare, adopt:adopt, post:post};
+  return {ver:CS_VER, off:OFF, agreed:agreed, needAsk:needAsk, on:on, open:open, setShare:setShare, adopt:adopt, post:post};
 })();
 /*TKCS-END*/
 {
 'use strict';
 /* ---------- バージョン・更新内容(ほかのゲームと同じ形。ずっとベータ版なので 0.〜) ---------- */
-const VER='0.15.10';
-const CHANGES=[
-  ['0.15.10','2026-12-26',['📱 ゲームを開いたときに、画面がガタッと動かないようにしました']],
-  ['0.15.9','2026-12-26',['📱 iPhone・パソコンでも、絵文字をAndroidと同じ絵で表示するようにしました']],
-  ['0.15.8','2026-12-26',['📝 プレイ記録の送信の説明を短くまとめ、送らないものをいちばん上に書きました。これからは、細かい項目が変わっても聞き直しません（同意していた方には、今回だけもう一度確認します）']],
-  ['0.15.7','2026-12-26',['📝 プレイ記録の送信の確認画面で、説明が選択肢に見えないように、ふつうの文章に直しました（送る内容は変わりません）']],
-  ['0.15.6','2026-12-26',['📲 iPhone・iPadの「ホーム画面に追加」の案内を、番号つきの手順に作り直しました（最新のiOS 27のボタンの場所に合わせ、押しても反応しないボタンは出さないように）','📝 プレイ記録の送信の説明を短くまとめ、くわしい内容は「くわしく見る」で読めるようにしました（送る内容は変わりません）']],
-  ['0.15.5','2026-12-25',['🔊 iPhone・iPadの音の扱いを、iPhoneのふつうのゲームと同じにしました（マナーモードでは鳴らず、ポッドキャストなどほかのアプリの音は止めずに一緒に鳴ります）']],
-  ['0.15.4','2026-12-25',['🔊 iPhone・iPadで、BGMがONのときはマナーモードでも音が鳴るようにしました（♪でBGMを消すと、ほかのアプリの音と一緒に鳴らせます）']],
-  ['0.15.3','2026-12-25',['🔊 iPhone・iPadで音が出なかったのを直しました']],
-  ['0.15.2','2026-12-17',['📝 送るプレイ記録に、遊んだバージョンを入れました（遊んでいる途中で更新されたときも分かるように）']],
-  ['0.15.1','2026-12-14',['🕰️ 上の時計が、スマホの時刻やカメラの表示に重なって切れていたのを直しました']],
-  ['0.15.0','2026-12-14',['🕰️ 画面のいちばん上に時計と電池の残りを出しました（設定でON／OFF）']],
-  ['0.14.1','2026-12-13',['🌠 最後の電子を失ったあとの余韻を長くしました。核だけが残り、それまでに放った光が、いた準位の色の輪になって1つずつゆっくり遠ざかっていきます（パワーが高かったほど長く続きます）']],
-  ['0.14.0','2026-12-13',['🌀 2周目（深さ9）から、重力源がそれぞれ新しい技を見せます。パルサー＝逆回りの2つ目の灯台（2組が重なると光の輪）、マグネター＝磁力線がちぎれて粒がいっせいに飛び散る、連星＝ときどき合体しそうなほど近づいて撃つ間隔が縮み、光の輪がはじける、ブラックホール＝近づいた星が引きちぎられて弾の帯になる、ワームホール＝少し前にあなたがいた場所に口が開いて弾が出てくる、宇宙ひも＝ひもが大きく振れてあなたの上を通りすぎる、赤い点＝晴れたあとも繭がときどき戻ってくる、偽の真空＝あちこちに小さな泡が生まれてはじける','🌌 3周目からは、ビッグバンのたびに宇宙の物理のルールが変わります：重い宇宙（重力が強い）→ 光の遅い宇宙（弾は遅いが多い）→ 膨張する宇宙（弾が進むほど速くなる）→ 時間のゆがんだ宇宙（重力源の近くで時間が大きく遅れる）。弾の速さと数は2周目の終わりで増やすのをやめました。いまの宇宙は左上の深さの横に出ます']],
-  ['0.13.10','2026-12-13',['❤️ 2周目からは、重力源の体力が増えないようにしました（1周目の最後と同じ）。戦いが長く単調になりにくくなります']],
-  ['0.13.9','2026-12-13',['🫧 偽の真空：泡が画面の外まで広がりきると、壁が引き返してきて縮み、また広がるようにしました（縮むときは、壁が弾を内側へ押しこみます）。長い戦いでも泡の壁がいつも画面の中を動きます','🌀 連星：重力波の速い弾が、2つの星を結ぶ軸があなたのほうを向いた瞬間に撃たれるようにしました。星の回転と撃つ向きがそろい、ちゃんとあなたのほうへ飛んできます']],
-  ['0.13.8','2026-12-13',['🔋 タイトル画面でさわっていないときは描き直す回数を半分にし、画面のまわりを暗くする描き方も軽くして、電池の減りと発熱を抑えました（見た目は変わりません）']],
-  ['0.13.7','2026-12-13',['🎼 設定の「曲」（しゃろう風／元の曲）をなくしました。曲はしゃろう風に決めました']],
-  ['0.13.6','2026-12-13',['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（音量はこれまでの「中」。いま小や大にしていた人も「中」で鳴ります）']],
-  ['0.13.5','2026-12-13',['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中の半分、大＝中の約1.4倍）']],
-  ['0.13.4','2026-12-13',['🔊 全体の音（BGMと効果音）を大きくしました。ふつうのスマホゲームと同じくらいの大きさになります（BGMと効果音のバランスはそのまま。音割れしないよう上限をおさえています）']],
-  ['0.13.3','2026-12-07',['🎵 BGMを少し小さくしました。ほかのゲームと同じくらいの音量になります（小・中・大それぞれ）']],
-  ['0.13.2','2026-12-06',['🎵 メニュー（設定）ボタンのすぐ左に♪ボタンを置きました。1回押すとBGMだけ消え、もう1回で元の音量に戻ります（ポッドキャストなどを聞きながら遊ぶときに）']],
-  ['0.13.1','2026-12-06',['🎵 BGMを、しゃろうさんへのリスペクトをこめて手直ししました。和音を9th・13thと切ない III7 の響きに、裏拍にエレピのつつき、テープの音のゆらぎ（ボス戦の和音も少し暗い響きに）','🎼 設定の「曲」で、元の曲にも切りかえられます']],
-  ['0.13.0','2026-12-01',['⚛ 弾に当たったときの表現を作り直しました。当たると、光を放っていた電子がはじき飛ばされ、あなたはむき出しの核（イオン）になります。核はとても小さいので弾はすり抜けますが、光は放てません（撃てません）','⚛ 残機は「まだ捕まえられる電子」です（右上の点）。核は電子をひとつ引き寄せて捕まえ、電子は高い準位から1段ずつ落ちながら光り、元より1つ低い準位で止まって、また撃てるようになります。電子が飛んでくるのは宇宙の時間なので、動いているあいだだけ近づいてきます','⚛ 最後の電子を失うと、核だけが残り、その光がゆっくり消えて観測が終わります']],
-  ['0.12.0','2026-12-01',['🎵 深さごとの曲の調を「5度下」へ移すようにしました。ボス戦の調が次の深さの調の平行調になり、ひと続きの曲としてつながります。深さが進んでも曲が低くこもらなくなりました','🎵 重力源を倒したあとのつなぎを静かにし（和音とのばしたベースと鐘ひとつ）、次の深さの曲はていねいに始まるようにしました（鐘 → ベース → 太鼓 → ハイハットと1小節ずつ）。曲は4小節のまとまりの頭から始まります','🔇 和音が切りかわる直前に一瞬音が消えることがあったのを直しました','🥁 重力源ごとのセッションを、攻撃を撃ったその瞬間に鳴るようにしました。マグネター＝裏拍の電気の弾、連星＝2つの星が交互に撃つ（撃った星の側から「ピン」「ポン」）、ブラックホール＝光の輪とジェット、ワームホール＝先に出た弾が戻ってくる瞬間に逆再生の音が切れる、赤い点＝ガスを吐き出すたびに繭が脈打つ「ドクン」→ ジェットのこぶ、偽の真空＝粒子が対で生まれる瞬間に「ポコッ」']],
-  ['0.11.5','2026-12-01',['🎧 重力源を倒したあとのつなぎを、DJのようにしました。倒しても小節の終わりまでボス戦の曲をそのまま鳴らし、そこから3小節かけてこもらせ・薄くしながら遠ざけます（太鼓は鳴りつづけます）。その上に鐘が降りてきて次の調へ移り、次の深さの1拍目で新しい曲の太鼓とベースに入れかわります']],
-  ['0.11.4','2026-11-30',['🎨 アイコンを直しました。原子の「O」の線の太さや電子の大きさをタイトルのロゴと同じ比率にそろえ、天の川からゲームにはない星の点をなくしました']],
-  ['0.11.3','2026-11-30',['🥁 重力源ごとのセッションを、曲に埋もれず聞こえる音に作り直しました。連星＝高く硬い「ピン・ポン」が左右で交互に、ブラックホール＝吸い込まれていく風「ヒュオッ」、ワームホール＝逆再生のシンバル「スーッ…パッ」、赤い点＝繭の中でもくっきり聞こえる鼓動 → ジェットのこぶの「プププッ」、偽の真空＝泡の「ポコッ」']],
-  ['0.11.2','2026-11-30',['🥁 重力源を倒したあとのつなぎから、ブラシのスネアを外しました（小さなハイハットとベースでつなぎます）']],
-  ['0.11.1','2026-11-30',['🥁 重力源を倒したあとも曲が途切れないように、ブラシのスネア・小さなハイハット・ベースを細く残してつなぐようにしました。次の調へ入る直前にスネアが小さく転がり、新しい深さはリズムが続いたまま始まります','🕳 ブラックホールの鼓動を、太鼓と聞き分けられる「ドクン」という音にして、太鼓の合間で鳴るようにしました（赤い点の繭の中の鼓動も同じ音をこもらせたもの）']],
-  ['0.11.0','2026-11-30',['🎵 深さが増すほど曲の調が下がっていきます（ファ→ミ→レ→ド→シ♭→ラ→ソ→ファ）。重力源を倒したあとは和音がそっとほどけ、鐘がゆっくり降りていき、そのまま次の調へ。新しい深さは静かに始まり、楽器が1つずつ戻ってきます','🌌 最後の重力源（偽の真空）を倒すと、宇宙が冷えていくように曲ごと沈んで静まり返り、新しい宇宙は鐘の一音から生まれ直します','🥁 重力源ごとに、拍に合わせて鳴るその重力源らしい音が加わりました（連星は左右で交互に、ブラックホールは重い鼓動、ワームホールは逆再生の鐘、宇宙ひもは弦、赤い点は繭の中の鼓動とジェット、偽の真空は泡、マグネターは電波）','🔴 赤い点の繭（前半）の弾が下まで届くようにしました。ガスの殻と熱の腕が速くなり、繭の下から重いガスがこぼれ落ちてきます']],
-  ['0.10.22','2026-11-30',['⚠ 重力源の名前は、姿が見えはじめてから表示し、降りてきて止まるまで出したままにしました（これまでは登場の少し前に出て、現れたころには消えていました）']],
-  ['0.10.21','2026-11-30',['🔊 小さく深い穴は低く鋭く鳴ってぐっと沈む凶暴な音に、大きく浅い穴はおだやかな音にしました']],
-  ['0.10.20','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、重力源が現れるときの鐘を小さくしたような音に変えました']],
-  ['0.10.19','2026-11-30',['🔊 BGMは沈めず元のままに。そのぶん暗黒物質の穴の「ズーン…」をさらに大きく、響きを強くしました']],
-  ['0.10.18','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」をもっと大きく。BGMもより深く沈みます']],
-  ['0.10.17','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」がBGMに埋もれて聞こえていなかったのを直しました。鳴るあいだ、BGMが一瞬沈みます']],
-  ['0.10.16','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、スマホのスピーカーでも聞こえるように響きを足しました']],
-  ['0.10.15','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、聞こえる大きさに調整しました']],
-  ['0.10.14','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を小さくし、重力波の「ブーン」に近い音にしました。タイトル画面では鳴りません']],
-  ['0.10.13','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」を、もっと大きくはっきり響くようにしました']],
-  ['0.10.12','2026-11-30',['🔊 暗黒物質の穴の「ズーン…」が、スマホのスピーカーでも聞こえるようにしました（低すぎて聞こえていませんでした）']],
-  ['0.10.11','2026-11-30',['🔊 暗黒物質の穴が沈み込むとき、低く「ズーン…」と響くようにしました（小さめの音で、続けては鳴りません）']],
-  ['0.10.10','2026-11-30',['☄ 流れ星をさらに控えめに。速さを半分、出る回数を1/3、明るさを2/3にしました']],
-  ['0.10.9','2026-11-30',['☄ 流れ星を控えめに。明るさを1/3に、速さを2/3にしました','☄ 流れ星は上からだけでなく、あらゆる向きから流れるようにしました（宇宙空間なので）']],
-  ['0.10.8','2026-11-30',['🌌 天の川の重力レンズで、円のふちに黒い縁が出ていたのを直しました','🕳 タイトル画面の暗黒物質も、ときどき現れて沈み込み、しばらくして元に戻るようにしました','☄ ときどき流れ星が流れます。背景の一部なので方眼や弾より奥に細く長い尾で描かれ、重力源のそばでは道すじが重力レンズで曲がって見えます（当たり判定はありません）']],
-  ['0.10.7','2026-11-30',['🎬 リプレイ：途中で更新が入ってから「続きから」で再開した観測も、最初から最後までつながるようにしました（これまでは更新前の部分が残らず、途中の深さからしか見られませんでした）']],
-  ['0.10.6','2026-11-30',['🔴 赤い点の繭（前半）を手ごわくしました。速さのちがう2枚のガスの殻が重なり、繭から漏れる熱がゆっくり回る渦の腕になって広がります','🔵 晴れたあと（クエーサー）をパルサーと見分けやすくしました。ジェットはくるくる回らず、軸がゆっくり首を振るだけ。弾は光の筋ではなく、青白い光の塊が連なって飛びます。降着円盤も大きく、内側ほど熱く白く光ります']],
-  ['0.10.5','2026-11-30',['🫧 偽の真空：泡の中のほうが危なくなりました。泡ができたらすぐ、1小節ごとに暗黒の穴が湧き（あなたから少し離れたところ）、何もないところから粒子が対になって生まれて反対向きに飛びます']],
-  ['0.10.4','2026-11-30',['🎻 宇宙ひも：ちぎれた輪が縮みきった瞬間に、その中心がつぶれて暗黒の穴になるようにしました（これまでは輪がはじけて消えたあとでした）。穴ができると同時に輪がはじけます']],
-  ['0.10.3','2026-11-30',['🕸 重力のゆがみがわかる方眼の線を、動いているときも止まっているときも一段濃くしました']],
-  ['0.10.2','2026-11-30',['🔭 止まったときの「未来の軌道」を、画面の中のすべての弾に出すようにしました（これまでは近くの弾だけ）。遠い弾ほど薄く表示します']],
-  ['0.10.1','2026-11-30',['🌌 背景の天の川も、暗黒物質や重力源のまわりで重力レンズによってゆがむようにしました']],
-  ['0.10.0','2026-11-30',['🕳 暗黒物質の穴が、ふいに現れて沈み込み、しばらくすると元に戻るようになりました。現れる前には方眼がかすかにたわみます。戻るとき、捕まっていた弾がほどけます','🕳 穴は2種類：大きく浅い穴（弾の流れ全体をゆるく曲げる）と、小さく深い穴（近くの弾を鋭く曲げる）。深さ3から大きい穴も出て、深いところでは2つ同時に現れることもあります','🎻 宇宙ひも：第2段階から、ちぎれた輪がつぶれて暗黒の穴になります','🫧 偽の真空：泡の中に暗黒の穴が湧きます']],
-  ['0.9.8','2026-11-30',['🧹 設定の「記録のリセット」と「すべて初期化」で、リプレイも消えるようにしました']],
-  ['0.9.7','2026-11-30',['💠 残機が増えるのは、深さ6・13・21・30…に着くころ（60万点・312万点・840万点・1740万点…）にしました。だんだん間が広がります']],
-  ['0.9.6','2026-11-30',['💠 残機が増えるのを、ぐっと少なくしました。100万点・300万点・600万点・1000万点…と、だんだん遠くなります（これまでは15万点から20万点ごと）']],
-  ['0.9.5','2026-11-30',['✨ 長く残った弾が、ぱっと消えずに「崩壊」するようにしました。消える少し前からゆらいで薄れ（このときはもう当たりません）、小さな光の輪と2本の光を残して消えます']],
-  ['0.9.4','2026-11-30',['🌌 やられたあとの画面は「観測終了」だけにしました']],
-  ['0.9.3','2026-11-30',['📲 iPhoneで「ホーム画面に追加」の案内を、開いているブラウザ（Safari・Chromeなど）に合わせて出すようにしました']],
-  ['0.9.2','2026-11-30',['🎬 リプレイの「そのときの速さ」は、動いていたときの宇宙の時間の流れだけで出すようにしました（どれだけ慎重に進めていたかがわかります）。「止まって考えた」の表示はなくしました']],
-  ['0.9.1','2026-11-30',['🎬 リプレイ中は、左下に「そのときの速さ」を出すようにしました。実際に遊んでいたときに宇宙の時間がどのくらいの速さで流れていたかがわかります（止まって考えていたところでは0に近づきます）','🎬 下の数字は「止まって考えた時間」から「再生した位置 / 全体の長さ」に変えました']],
-  ['0.9.0','2026-11-30',['🎬 リプレイを追加しました。点数の高い3回の観測が自動で残り、タイトルの「リプレイ」から見られます。止まって考えていた時間は消え、宇宙の時間 ×1 で流れるので、自分の神プレイが見られます','🎬 見たい深さや重力源の登場から選べます。横にスワイプすると早送り・巻き戻し（大きく動かすほど速い）、タップで一時停止です','🎬 リプレイはこの版からの観測で残ります']],
-  ['0.8.7','2026-11-30',['📶 電波がなくても遊べるようにしました（つながりにくい場所でもすぐ始まる・オフライン中のプレイ記録はつながったときに送る）']],
-  ['0.8.6','2026-11-30',['⏸ 偽の真空の泡の中でも、止まれば時間が止まるようになりました（泡の中で時間が流れ続けるしくみをなくしました）']],
-  ['0.8.5','2026-11-30',['⚡ 超速の一撃の予告（点線と光の輪）をなくしました。よく見て、よけてください']],
-  ['0.8.4','2026-11-30',['🔕 重力源の「第n段階」や「繭が晴れた」の文字を出さないようにしました。段階が上がったことは、攻撃の変化と音・光で伝わります。登場時の名前はこれまでどおりです']],
-  ['0.8.3','2026-11-30',['⚡ どの重力源も、第2段階から「超速の一撃」を撃つようになりました。先に点線や光の輪で予告が出て、少しあとにその向きへ光に近い速さの弾が飛びます。予告が見えたら止まって、線から外れましょう','🎻 宇宙ひもの輪が一気にはじけるのは、深さ3からになりました']],
-  ['0.8.2','2026-11-30',['🌀 2周目（深さ9）に入ると、すべての弾が一段速くなります。3周目、4周目…と周回するたびに、さらに一段ずつ速くなります','🔢 弾の数の上限も、1周ごとに少しずつ増えます']],
-  ['0.8.1','2026-11-30',['🎻 宇宙ひもの輪の弾が、ほどけるときに見えないほどの速さで飛んでいたのを直しました。1周目はゆるやかに広がってほどけます。2周目（深さ9）からは、輪が一気にはじけます']],
-  ['0.8.0','2026-11-30',['⚡ 重力源が、体力が減るにつれて段階的に育つようになりました。深さ3〜4は3段階、深さ5からは4段階。段階が上がるたびに姿が変わり、それぞれらしい攻撃が加わります',
-    'パルサーは逆回りの光の筋、マグネターは磁力線のつなぎかわり、連星は近づきながら重力波が高鳴り、ブラックホールは両極のジェット、ワームホールは時間のずれた弾が増え、宇宙ひもは波と輪が増え、赤い点は強い風、偽の真空は泡が加速して壁が内側へもくずれます',
-    '🕳️ 繭が晴れたあとの赤い点が、自分の撃った弾を自分で吸い込んでいたのを直しました',
-    '道中の荷電粒子がまき散らす弾を少し減らしました','深さ3からの重力源は、体力を多めにしました',
-    '🫥 重力に捕まった遅い弾が、その場でほとんど止まって見えにくくなっていたのを直しました（偽の真空で特に起きていました）。輪の弾も太く見やすくしました']],
-  ['0.7.3','2026-11-30',['📝 プレイ記録の送信の同意に「ホーム画面に追加して遊んでいるか」を加え、内容を確かめ直していただくようにしました']],
-  ['0.7.2','2026-11-30',['🎻 宇宙ひもからちぎれた輪がほどけるとき、なめらかに広がりながら四方へ飛んでいくようにしました']],
-  ['0.7.1','2026-11-29',['🌀 重力源のまわりに弾がたまったまま出てこない場面を直しました（連星・マグネター・ワームホール・ブラックホールなど）。捕まった弾は早めに中心へ吸い込まれ、反対側へ弾き出されます。ブラックホールでは地平線の手前で弾き出されます']],
-  ['0.7.0','2026-11-29',['🎻 宇宙ひもの攻撃を増やしました。ひもからちぎれた輪がふるえながら近づいてきてほどけ、折れ目からは扇と細いビームが交互に、ひもの揺れで弾の向きもしなるようになりました','🕳️ ブラックホールのまわりを回る光の輪が、しばらく回ったあと1本ずつほどけて飛び出すようにしました（回り続けて出てこなかったのを直しました）','💚 重力源の中心まで吸い込まれた緑のエネルギーは、ゆるやかに外へ押し出されるようにしました','🔰 深さ1と2を、このゲームに慣れてもらう段階にしました。敵の弾がゆっくり・少なくなり、パワーも上がりやすくなりました（緑のエネルギー1つでいつもの2つ分）','パルサーとマグネターも、体力と弾の数をひかえめにしました。深さ3からはこれまでどおりです']],
-  ['0.6.9','2026-11-29',['🌀 重力に捕まった弾は、回りながら中心まで吸い込まれ、そこから反対側へ弾き出されるようにしました']],
-  ['0.6.8','2026-11-29',['🫧 自動で進むときの動きを、規則正しいゆらゆらから、ゆっくりふわふわ漂う動きにしました']],
-  ['0.6.7','2026-11-29',['💠 残機は最大3つまでにしました（20万点ごとに増えるのは、3つより少ないときだけ）']],
-  ['0.6.6','2026-11-29',['✨ 天の川は、ときどきだけ通りすぎるようにしました（世界の時間でおよそ1〜2分半に一度）。色はそのときの深さの重力源に合わせて変わります']],
-  ['0.6.5','2026-11-29',['🌙 背景の天の川を暗くして、弾を見やすくしました。アイコンの星の帯もうすくしました']],
-  ['0.6.4','2026-11-29',['🕳️ アイコンの真ん中を、タイトルの最初の「O」（電子が回る原子）にしました']],
-  ['0.6.3','2026-11-29',['🕳️ アイコンの天の川を、星の粒とちりの筋が見える形にしました']],
-  ['0.6.2','2026-11-29',['🕳️ アイコンを新しくしました。天の川の前の黒い天体のまわりを、うしろの光が輪になって回り込む「重力レンズ」の絵です（0.6.3 で、天の川の帯を星の粒が見える形にもどしました）']],
-  ['0.6.1','2026-11-29',['☁️ 背景の天の川を、ふわっとやわらかい帯にしました']],
-  ['0.6.0','2026-11-29',['🌌 背景に天の川のような星の帯を加えました。時空の深さが変わるたびに、色もうねり方も違う帯にゆっくり移り変わります。宇宙の時間が進むぶんだけ流れ、止まれば止まります']],
-  ['0.5.1','2026-11-29',['🌊 自動で進むときの動きを変えました。スタートは画面の真ん中から、ゆらゆらしながら下へ降りてきます。重力源を倒したあとは、いちど真ん中へ向かってから、また下へ戻ってきます']],
-  ['0.5.0','2026-11-29',['♾️ スタートのときと、重力源を倒したあとの静かなあいだは、指を離していても原子が8の字を描いて進むようになりました（8の字は、三体問題で見つかった星の軌道の形です）','🛑 敵があらわれると、ブレーキがかかるように減速して静止します。指を動かすと、いつでも自分の操作にもどります']],
-  ['0.4.1','2026-11-29',['🪐 重力に捕まった弾は、もっと長く回り、中心のすぐそばまで落ちてから弾き出されるようにしました。捕まっている様子が見やすくなります']],
-  ['0.4.0','2026-11-29',['🎯 8つの重力源に、それぞれらしい攻撃を加えました',
-    'パルサー: 光の筋のビーム。後半は自転が急に速まる「グリッチ」',
-    'マグネター: 磁力線にそってすべる粒の列',
-    '連星: 重力波の形そのままの、2本の腕の渦巻き',
-    'ブラックホール: 地平線のそばを回る光の輪（光子球）が、ほどけて飛び出す',
-    'ワームホール: 時間のずれた弾は、輪の形で見分けられます',
-    '宇宙ひも: ひもを走る波が、通ったところから弾をはじき出す',
-    '赤い点: 暗く赤いガスのかたまり。繭が晴れると吹き飛ばされ、ジェットは光の筋に',
-    '偽の真空: 帽子のつばを転がる弾。泡の壁を抜けた弾は2つに分かれる']],
-  ['0.3.4','2026-11-29',['🪐 重力に捕まって回り続けていた敵の弾が、しばらくすると重力のスリングショットで外へ弾き出されるようになりました（止まっているときの点線にも出ます）']],
-  ['0.3.3','2026-11-29',['🪶 重力の効き目を見直しました。あなた・光子・緑のエネルギーが引き寄せられる強さを、これまでの半分にしました']],
-  ['0.3.2','2026-11-29',['💚 緑のエネルギーも、重い天体にほどほどに引き寄せられるようになりました（ブラックホールの地平線に落ちたぶんは戻りません）']],
-  ['0.3.1','2026-11-29',['🌠 やられたとき、すぐに結果を出さずに余韻を残すようにしました。宇宙の時間がゆっくり止まり、原子の電子が1段ずつ落ちながら最後の光を放ちます（画面をタップすると結果へ進めます）']],
-  ['0.3.0','2026-11-29',['🌌 重力源が8つになりました。パルサー・連星・ブラックホールに、宇宙の謎から5つ（マグネター・ワームホール・宇宙ひも・赤い点・偽の真空）が加わり、8つで宇宙をひとめぐりします','🔦 あなたの光子も、重力ではっきり曲がるようになりました。重い天体のそばを狙うと、光子が吸い寄せられて当たります','📖 図鑑に5つ、実績に6つ加えました。深さの実績は8つでひとめぐりに合わせて見直しました']],
-  ['0.2.1','2026-11-29',['🔤 右下の「励起準位 n=」を「パワー n=」に変えて、何の数字か分かりやすくしました']],
-  ['0.2.0','2026-11-29',['🏆 実績を見直しました。最初のうちに次々と取れてしまっていたので、点数・深さ・倒した数・遊んだ回数の目標を引き上げ、重力源は「1度も当たらずに倒す」ことを目標にしました','🔁 条件が変わった実績は、取り直しになります（ブラックホール・かすり・図鑑などの条件が同じものは、そのまま残ります）']],
-  ['0.1.1','2026-11-29',['📝 プレイ記録の送信を始めました（設定でいつでも止められます）']],
-  ['0.1.0','2026-11-29',['🌌 PHOTON をはじめて公開しました','⏳ 指を動かしたぶんだけ宇宙の時間が進み、止めれば宇宙も止まります。止まっているあいだは、弾がこれから進む道が見えます','🪐 暗黒物質・パルサー・連星・ブラックホールが、弾も光もあなたも引き寄せます','🔭 図鑑・実績・設定・遊び方をそろえました']]
+const VER='0.16.0';
+const CHANGELOG=[
+  {v:'0.16.0', d:'2026-12-27', items:['🌐 英語でも遊べるようになりました。スマホの言語に合わせて日本語か英語で表示します（設定の「言語」で変えることもできます）'],
+    en:['🌐 PHOTON is now in English! It follows your device’s language, and you can change it under Language in Settings']},
+  {v:'0.15.10', d:'2026-12-26', items:['📱 ゲームを開いたときに、画面がガタッと動かないようにしました']},
+  {v:'0.15.9', d:'2026-12-26', items:['📱 iPhone・パソコンでも、絵文字をAndroidと同じ絵で表示するようにしました']},
+  {v:'0.15.8', d:'2026-12-26', items:['📝 プレイ記録の送信の説明を短くまとめ、送らないものをいちばん上に書きました。これからは、細かい項目が変わっても聞き直しません（同意していた方には、今回だけもう一度確認します）']},
+  {v:'0.15.7', d:'2026-12-26', items:['📝 プレイ記録の送信の確認画面で、説明が選択肢に見えないように、ふつうの文章に直しました（送る内容は変わりません）']},
+  {v:'0.15.6', d:'2026-12-26', items:['📲 iPhone・iPadの「ホーム画面に追加」の案内を、番号つきの手順に作り直しました（最新のiOS 27のボタンの場所に合わせ、押しても反応しないボタンは出さないように）','📝 プレイ記録の送信の説明を短くまとめ、くわしい内容は「くわしく見る」で読めるようにしました（送る内容は変わりません）']},
+  {v:'0.15.5', d:'2026-12-25', items:['🔊 iPhone・iPadの音の扱いを、iPhoneのふつうのゲームと同じにしました（マナーモードでは鳴らず、ポッドキャストなどほかのアプリの音は止めずに一緒に鳴ります）']},
+  {v:'0.15.4', d:'2026-12-25', items:['🔊 iPhone・iPadで、BGMがONのときはマナーモードでも音が鳴るようにしました（♪でBGMを消すと、ほかのアプリの音と一緒に鳴らせます）']},
+  {v:'0.15.3', d:'2026-12-25', items:['🔊 iPhone・iPadで音が出なかったのを直しました']},
+  {v:'0.15.2', d:'2026-12-17', items:['📝 送るプレイ記録に、遊んだバージョンを入れました（遊んでいる途中で更新されたときも分かるように）']},
+  {v:'0.15.1', d:'2026-12-14', items:['🕰️ 上の時計が、スマホの時刻やカメラの表示に重なって切れていたのを直しました']},
+  {v:'0.15.0', d:'2026-12-14', items:['🕰️ 画面のいちばん上に時計と電池の残りを出しました（設定でON／OFF）']},
+  {v:'0.14.1', d:'2026-12-13', items:['🌠 最後の電子を失ったあとの余韻を長くしました。核だけが残り、それまでに放った光が、いた準位の色の輪になって1つずつゆっくり遠ざかっていきます（パワーが高かったほど長く続きます）']},
+  {v:'0.14.0', d:'2026-12-13', items:['🌀 2周目（深さ9）から、重力源がそれぞれ新しい技を見せます。パルサー＝逆回りの2つ目の灯台（2組が重なると光の輪）、マグネター＝磁力線がちぎれて粒がいっせいに飛び散る、連星＝ときどき合体しそうなほど近づいて撃つ間隔が縮み、光の輪がはじける、ブラックホール＝近づいた星が引きちぎられて弾の帯になる、ワームホール＝少し前にあなたがいた場所に口が開いて弾が出てくる、宇宙ひも＝ひもが大きく振れてあなたの上を通りすぎる、赤い点＝晴れたあとも繭がときどき戻ってくる、偽の真空＝あちこちに小さな泡が生まれてはじける','🌌 3周目からは、ビッグバンのたびに宇宙の物理のルールが変わります：重い宇宙（重力が強い）→ 光の遅い宇宙（弾は遅いが多い）→ 膨張する宇宙（弾が進むほど速くなる）→ 時間のゆがんだ宇宙（重力源の近くで時間が大きく遅れる）。弾の速さと数は2周目の終わりで増やすのをやめました。いまの宇宙は左上の深さの横に出ます']},
+  {v:'0.13.10', d:'2026-12-13', items:['❤️ 2周目からは、重力源の体力が増えないようにしました（1周目の最後と同じ）。戦いが長く単調になりにくくなります']},
+  {v:'0.13.9', d:'2026-12-13', items:['🫧 偽の真空：泡が画面の外まで広がりきると、壁が引き返してきて縮み、また広がるようにしました（縮むときは、壁が弾を内側へ押しこみます）。長い戦いでも泡の壁がいつも画面の中を動きます','🌀 連星：重力波の速い弾が、2つの星を結ぶ軸があなたのほうを向いた瞬間に撃たれるようにしました。星の回転と撃つ向きがそろい、ちゃんとあなたのほうへ飛んできます']},
+  {v:'0.13.8', d:'2026-12-13', items:['🔋 タイトル画面でさわっていないときは描き直す回数を半分にし、画面のまわりを暗くする描き方も軽くして、電池の減りと発熱を抑えました（見た目は変わりません）']},
+  {v:'0.13.7', d:'2026-12-13', items:['🎼 設定の「曲」（しゃろう風／元の曲）をなくしました。曲はしゃろう風に決めました']},
+  {v:'0.13.6', d:'2026-12-13', items:['🎵 BGMの「小・中・大」をなくして、ON／OFFだけにしました（音量はこれまでの「中」。いま小や大にしていた人も「中」で鳴ります）']},
+  {v:'0.13.5', d:'2026-12-13', items:['🔊 BGMの「小」と「大」の大きさを、ほかのゲームとそろえました（小＝中の半分、大＝中の約1.4倍）']},
+  {v:'0.13.4', d:'2026-12-13', items:['🔊 全体の音（BGMと効果音）を大きくしました。ふつうのスマホゲームと同じくらいの大きさになります（BGMと効果音のバランスはそのまま。音割れしないよう上限をおさえています）']},
+  {v:'0.13.3', d:'2026-12-07', items:['🎵 BGMを少し小さくしました。ほかのゲームと同じくらいの音量になります（小・中・大それぞれ）']},
+  {v:'0.13.2', d:'2026-12-06', items:['🎵 メニュー（設定）ボタンのすぐ左に♪ボタンを置きました。1回押すとBGMだけ消え、もう1回で元の音量に戻ります（ポッドキャストなどを聞きながら遊ぶときに）']},
+  {v:'0.13.1', d:'2026-12-06', items:['🎵 BGMを、しゃろうさんへのリスペクトをこめて手直ししました。和音を9th・13thと切ない III7 の響きに、裏拍にエレピのつつき、テープの音のゆらぎ（ボス戦の和音も少し暗い響きに）','🎼 設定の「曲」で、元の曲にも切りかえられます']},
+  {v:'0.13.0', d:'2026-12-01', items:['⚛ 弾に当たったときの表現を作り直しました。当たると、光を放っていた電子がはじき飛ばされ、あなたはむき出しの核（イオン）になります。核はとても小さいので弾はすり抜けますが、光は放てません（撃てません）','⚛ 残機は「まだ捕まえられる電子」です（右上の点）。核は電子をひとつ引き寄せて捕まえ、電子は高い準位から1段ずつ落ちながら光り、元より1つ低い準位で止まって、また撃てるようになります。電子が飛んでくるのは宇宙の時間なので、動いているあいだだけ近づいてきます','⚛ 最後の電子を失うと、核だけが残り、その光がゆっくり消えて観測が終わります']},
+  {v:'0.12.0', d:'2026-12-01', items:['🎵 深さごとの曲の調を「5度下」へ移すようにしました。ボス戦の調が次の深さの調の平行調になり、ひと続きの曲としてつながります。深さが進んでも曲が低くこもらなくなりました','🎵 重力源を倒したあとのつなぎを静かにし（和音とのばしたベースと鐘ひとつ）、次の深さの曲はていねいに始まるようにしました（鐘 → ベース → 太鼓 → ハイハットと1小節ずつ）。曲は4小節のまとまりの頭から始まります','🔇 和音が切りかわる直前に一瞬音が消えることがあったのを直しました','🥁 重力源ごとのセッションを、攻撃を撃ったその瞬間に鳴るようにしました。マグネター＝裏拍の電気の弾、連星＝2つの星が交互に撃つ（撃った星の側から「ピン」「ポン」）、ブラックホール＝光の輪とジェット、ワームホール＝先に出た弾が戻ってくる瞬間に逆再生の音が切れる、赤い点＝ガスを吐き出すたびに繭が脈打つ「ドクン」→ ジェットのこぶ、偽の真空＝粒子が対で生まれる瞬間に「ポコッ」']},
+  {v:'0.11.5', d:'2026-12-01', items:['🎧 重力源を倒したあとのつなぎを、DJのようにしました。倒しても小節の終わりまでボス戦の曲をそのまま鳴らし、そこから3小節かけてこもらせ・薄くしながら遠ざけます（太鼓は鳴りつづけます）。その上に鐘が降りてきて次の調へ移り、次の深さの1拍目で新しい曲の太鼓とベースに入れかわります']},
+  {v:'0.11.4', d:'2026-11-30', items:['🎨 アイコンを直しました。原子の「O」の線の太さや電子の大きさをタイトルのロゴと同じ比率にそろえ、天の川からゲームにはない星の点をなくしました']},
+  {v:'0.11.3', d:'2026-11-30', items:['🥁 重力源ごとのセッションを、曲に埋もれず聞こえる音に作り直しました。連星＝高く硬い「ピン・ポン」が左右で交互に、ブラックホール＝吸い込まれていく風「ヒュオッ」、ワームホール＝逆再生のシンバル「スーッ…パッ」、赤い点＝繭の中でもくっきり聞こえる鼓動 → ジェットのこぶの「プププッ」、偽の真空＝泡の「ポコッ」']},
+  {v:'0.11.2', d:'2026-11-30', items:['🥁 重力源を倒したあとのつなぎから、ブラシのスネアを外しました（小さなハイハットとベースでつなぎます）']},
+  {v:'0.11.1', d:'2026-11-30', items:['🥁 重力源を倒したあとも曲が途切れないように、ブラシのスネア・小さなハイハット・ベースを細く残してつなぐようにしました。次の調へ入る直前にスネアが小さく転がり、新しい深さはリズムが続いたまま始まります','🕳 ブラックホールの鼓動を、太鼓と聞き分けられる「ドクン」という音にして、太鼓の合間で鳴るようにしました（赤い点の繭の中の鼓動も同じ音をこもらせたもの）']},
+  {v:'0.11.0', d:'2026-11-30', items:['🎵 深さが増すほど曲の調が下がっていきます（ファ→ミ→レ→ド→シ♭→ラ→ソ→ファ）。重力源を倒したあとは和音がそっとほどけ、鐘がゆっくり降りていき、そのまま次の調へ。新しい深さは静かに始まり、楽器が1つずつ戻ってきます','🌌 最後の重力源（偽の真空）を倒すと、宇宙が冷えていくように曲ごと沈んで静まり返り、新しい宇宙は鐘の一音から生まれ直します','🥁 重力源ごとに、拍に合わせて鳴るその重力源らしい音が加わりました（連星は左右で交互に、ブラックホールは重い鼓動、ワームホールは逆再生の鐘、宇宙ひもは弦、赤い点は繭の中の鼓動とジェット、偽の真空は泡、マグネターは電波）','🔴 赤い点の繭（前半）の弾が下まで届くようにしました。ガスの殻と熱の腕が速くなり、繭の下から重いガスがこぼれ落ちてきます']},
+  {v:'0.10.22', d:'2026-11-30', items:['⚠ 重力源の名前は、姿が見えはじめてから表示し、降りてきて止まるまで出したままにしました（これまでは登場の少し前に出て、現れたころには消えていました）']},
+  {v:'0.10.21', d:'2026-11-30', items:['🔊 小さく深い穴は低く鋭く鳴ってぐっと沈む凶暴な音に、大きく浅い穴はおだやかな音にしました']},
+  {v:'0.10.20', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」を、重力源が現れるときの鐘を小さくしたような音に変えました']},
+  {v:'0.10.19', d:'2026-11-30', items:['🔊 BGMは沈めず元のままに。そのぶん暗黒物質の穴の「ズーン…」をさらに大きく、響きを強くしました']},
+  {v:'0.10.18', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」をもっと大きく。BGMもより深く沈みます']},
+  {v:'0.10.17', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」がBGMに埋もれて聞こえていなかったのを直しました。鳴るあいだ、BGMが一瞬沈みます']},
+  {v:'0.10.16', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」を、スマホのスピーカーでも聞こえるように響きを足しました']},
+  {v:'0.10.15', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」を、聞こえる大きさに調整しました']},
+  {v:'0.10.14', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」を小さくし、重力波の「ブーン」に近い音にしました。タイトル画面では鳴りません']},
+  {v:'0.10.13', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」を、もっと大きくはっきり響くようにしました']},
+  {v:'0.10.12', d:'2026-11-30', items:['🔊 暗黒物質の穴の「ズーン…」が、スマホのスピーカーでも聞こえるようにしました（低すぎて聞こえていませんでした）']},
+  {v:'0.10.11', d:'2026-11-30', items:['🔊 暗黒物質の穴が沈み込むとき、低く「ズーン…」と響くようにしました（小さめの音で、続けては鳴りません）']},
+  {v:'0.10.10', d:'2026-11-30', items:['☄ 流れ星をさらに控えめに。速さを半分、出る回数を1/3、明るさを2/3にしました']},
+  {v:'0.10.9', d:'2026-11-30', items:['☄ 流れ星を控えめに。明るさを1/3に、速さを2/3にしました','☄ 流れ星は上からだけでなく、あらゆる向きから流れるようにしました（宇宙空間なので）']},
+  {v:'0.10.8', d:'2026-11-30', items:['🌌 天の川の重力レンズで、円のふちに黒い縁が出ていたのを直しました','🕳 タイトル画面の暗黒物質も、ときどき現れて沈み込み、しばらくして元に戻るようにしました','☄ ときどき流れ星が流れます。背景の一部なので方眼や弾より奥に細く長い尾で描かれ、重力源のそばでは道すじが重力レンズで曲がって見えます（当たり判定はありません）']},
+  {v:'0.10.7', d:'2026-11-30', items:['🎬 リプレイ：途中で更新が入ってから「続きから」で再開した観測も、最初から最後までつながるようにしました（これまでは更新前の部分が残らず、途中の深さからしか見られませんでした）']},
+  {v:'0.10.6', d:'2026-11-30', items:['🔴 赤い点の繭（前半）を手ごわくしました。速さのちがう2枚のガスの殻が重なり、繭から漏れる熱がゆっくり回る渦の腕になって広がります','🔵 晴れたあと（クエーサー）をパルサーと見分けやすくしました。ジェットはくるくる回らず、軸がゆっくり首を振るだけ。弾は光の筋ではなく、青白い光の塊が連なって飛びます。降着円盤も大きく、内側ほど熱く白く光ります']},
+  {v:'0.10.5', d:'2026-11-30', items:['🫧 偽の真空：泡の中のほうが危なくなりました。泡ができたらすぐ、1小節ごとに暗黒の穴が湧き（あなたから少し離れたところ）、何もないところから粒子が対になって生まれて反対向きに飛びます']},
+  {v:'0.10.4', d:'2026-11-30', items:['🎻 宇宙ひも：ちぎれた輪が縮みきった瞬間に、その中心がつぶれて暗黒の穴になるようにしました（これまでは輪がはじけて消えたあとでした）。穴ができると同時に輪がはじけます']},
+  {v:'0.10.3', d:'2026-11-30', items:['🕸 重力のゆがみがわかる方眼の線を、動いているときも止まっているときも一段濃くしました']},
+  {v:'0.10.2', d:'2026-11-30', items:['🔭 止まったときの「未来の軌道」を、画面の中のすべての弾に出すようにしました（これまでは近くの弾だけ）。遠い弾ほど薄く表示します']},
+  {v:'0.10.1', d:'2026-11-30', items:['🌌 背景の天の川も、暗黒物質や重力源のまわりで重力レンズによってゆがむようにしました']},
+  {v:'0.10.0', d:'2026-11-30', items:['🕳 暗黒物質の穴が、ふいに現れて沈み込み、しばらくすると元に戻るようになりました。現れる前には方眼がかすかにたわみます。戻るとき、捕まっていた弾がほどけます','🕳 穴は2種類：大きく浅い穴（弾の流れ全体をゆるく曲げる）と、小さく深い穴（近くの弾を鋭く曲げる）。深さ3から大きい穴も出て、深いところでは2つ同時に現れることもあります','🎻 宇宙ひも：第2段階から、ちぎれた輪がつぶれて暗黒の穴になります','🫧 偽の真空：泡の中に暗黒の穴が湧きます']},
+  {v:'0.9.8', d:'2026-11-30', items:['🧹 設定の「記録のリセット」と「すべて初期化」で、リプレイも消えるようにしました']},
+  {v:'0.9.7', d:'2026-11-30', items:['💠 残機が増えるのは、深さ6・13・21・30…に着くころ（60万点・312万点・840万点・1740万点…）にしました。だんだん間が広がります']},
+  {v:'0.9.6', d:'2026-11-30', items:['💠 残機が増えるのを、ぐっと少なくしました。100万点・300万点・600万点・1000万点…と、だんだん遠くなります（これまでは15万点から20万点ごと）']},
+  {v:'0.9.5', d:'2026-11-30', items:['✨ 長く残った弾が、ぱっと消えずに「崩壊」するようにしました。消える少し前からゆらいで薄れ（このときはもう当たりません）、小さな光の輪と2本の光を残して消えます']},
+  {v:'0.9.4', d:'2026-11-30', items:['🌌 やられたあとの画面は「観測終了」だけにしました']},
+  {v:'0.9.3', d:'2026-11-30', items:['📲 iPhoneで「ホーム画面に追加」の案内を、開いているブラウザ（Safari・Chromeなど）に合わせて出すようにしました']},
+  {v:'0.9.2', d:'2026-11-30', items:['🎬 リプレイの「そのときの速さ」は、動いていたときの宇宙の時間の流れだけで出すようにしました（どれだけ慎重に進めていたかがわかります）。「止まって考えた」の表示はなくしました']},
+  {v:'0.9.1', d:'2026-11-30', items:['🎬 リプレイ中は、左下に「そのときの速さ」を出すようにしました。実際に遊んでいたときに宇宙の時間がどのくらいの速さで流れていたかがわかります（止まって考えていたところでは0に近づきます）','🎬 下の数字は「止まって考えた時間」から「再生した位置 / 全体の長さ」に変えました']},
+  {v:'0.9.0', d:'2026-11-30', items:['🎬 リプレイを追加しました。点数の高い3回の観測が自動で残り、タイトルの「リプレイ」から見られます。止まって考えていた時間は消え、宇宙の時間 ×1 で流れるので、自分の神プレイが見られます','🎬 見たい深さや重力源の登場から選べます。横にスワイプすると早送り・巻き戻し（大きく動かすほど速い）、タップで一時停止です','🎬 リプレイはこの版からの観測で残ります']},
+  {v:'0.8.7', d:'2026-11-30', items:['📶 電波がなくても遊べるようにしました（つながりにくい場所でもすぐ始まる・オフライン中のプレイ記録はつながったときに送る）']},
+  {v:'0.8.6', d:'2026-11-30', items:['⏸ 偽の真空の泡の中でも、止まれば時間が止まるようになりました（泡の中で時間が流れ続けるしくみをなくしました）']},
+  {v:'0.8.5', d:'2026-11-30', items:['⚡ 超速の一撃の予告（点線と光の輪）をなくしました。よく見て、よけてください']},
+  {v:'0.8.4', d:'2026-11-30', items:['🔕 重力源の「第n段階」や「繭が晴れた」の文字を出さないようにしました。段階が上がったことは、攻撃の変化と音・光で伝わります。登場時の名前はこれまでどおりです']},
+  {v:'0.8.3', d:'2026-11-30', items:['⚡ どの重力源も、第2段階から「超速の一撃」を撃つようになりました。先に点線や光の輪で予告が出て、少しあとにその向きへ光に近い速さの弾が飛びます。予告が見えたら止まって、線から外れましょう','🎻 宇宙ひもの輪が一気にはじけるのは、深さ3からになりました']},
+  {v:'0.8.2', d:'2026-11-30', items:['🌀 2周目（深さ9）に入ると、すべての弾が一段速くなります。3周目、4周目…と周回するたびに、さらに一段ずつ速くなります','🔢 弾の数の上限も、1周ごとに少しずつ増えます']},
+  {v:'0.8.1', d:'2026-11-30', items:['🎻 宇宙ひもの輪の弾が、ほどけるときに見えないほどの速さで飛んでいたのを直しました。1周目はゆるやかに広がってほどけます。2周目（深さ9）からは、輪が一気にはじけます']},
+  {v:'0.8.0', d:'2026-11-30', items:['⚡ 重力源が、体力が減るにつれて段階的に育つようになりました。深さ3〜4は3段階、深さ5からは4段階。段階が上がるたびに姿が変わり、それぞれらしい攻撃が加わります','パルサーは逆回りの光の筋、マグネターは磁力線のつなぎかわり、連星は近づきながら重力波が高鳴り、ブラックホールは両極のジェット、ワームホールは時間のずれた弾が増え、宇宙ひもは波と輪が増え、赤い点は強い風、偽の真空は泡が加速して壁が内側へもくずれます','🕳️ 繭が晴れたあとの赤い点が、自分の撃った弾を自分で吸い込んでいたのを直しました','道中の荷電粒子がまき散らす弾を少し減らしました','深さ3からの重力源は、体力を多めにしました','🫥 重力に捕まった遅い弾が、その場でほとんど止まって見えにくくなっていたのを直しました（偽の真空で特に起きていました）。輪の弾も太く見やすくしました']},
+  {v:'0.7.3', d:'2026-11-30', items:['📝 プレイ記録の送信の同意に「ホーム画面に追加して遊んでいるか」を加え、内容を確かめ直していただくようにしました']},
+  {v:'0.7.2', d:'2026-11-30', items:['🎻 宇宙ひもからちぎれた輪がほどけるとき、なめらかに広がりながら四方へ飛んでいくようにしました']},
+  {v:'0.7.1', d:'2026-11-29', items:['🌀 重力源のまわりに弾がたまったまま出てこない場面を直しました（連星・マグネター・ワームホール・ブラックホールなど）。捕まった弾は早めに中心へ吸い込まれ、反対側へ弾き出されます。ブラックホールでは地平線の手前で弾き出されます']},
+  {v:'0.7.0', d:'2026-11-29', items:['🎻 宇宙ひもの攻撃を増やしました。ひもからちぎれた輪がふるえながら近づいてきてほどけ、折れ目からは扇と細いビームが交互に、ひもの揺れで弾の向きもしなるようになりました','🕳️ ブラックホールのまわりを回る光の輪が、しばらく回ったあと1本ずつほどけて飛び出すようにしました（回り続けて出てこなかったのを直しました）','💚 重力源の中心まで吸い込まれた緑のエネルギーは、ゆるやかに外へ押し出されるようにしました','🔰 深さ1と2を、このゲームに慣れてもらう段階にしました。敵の弾がゆっくり・少なくなり、パワーも上がりやすくなりました（緑のエネルギー1つでいつもの2つ分）','パルサーとマグネターも、体力と弾の数をひかえめにしました。深さ3からはこれまでどおりです']},
+  {v:'0.6.9', d:'2026-11-29', items:['🌀 重力に捕まった弾は、回りながら中心まで吸い込まれ、そこから反対側へ弾き出されるようにしました']},
+  {v:'0.6.8', d:'2026-11-29', items:['🫧 自動で進むときの動きを、規則正しいゆらゆらから、ゆっくりふわふわ漂う動きにしました']},
+  {v:'0.6.7', d:'2026-11-29', items:['💠 残機は最大3つまでにしました（20万点ごとに増えるのは、3つより少ないときだけ）']},
+  {v:'0.6.6', d:'2026-11-29', items:['✨ 天の川は、ときどきだけ通りすぎるようにしました（世界の時間でおよそ1〜2分半に一度）。色はそのときの深さの重力源に合わせて変わります']},
+  {v:'0.6.5', d:'2026-11-29', items:['🌙 背景の天の川を暗くして、弾を見やすくしました。アイコンの星の帯もうすくしました']},
+  {v:'0.6.4', d:'2026-11-29', items:['🕳️ アイコンの真ん中を、タイトルの最初の「O」（電子が回る原子）にしました']},
+  {v:'0.6.3', d:'2026-11-29', items:['🕳️ アイコンの天の川を、星の粒とちりの筋が見える形にしました']},
+  {v:'0.6.2', d:'2026-11-29', items:['🕳️ アイコンを新しくしました。天の川の前の黒い天体のまわりを、うしろの光が輪になって回り込む「重力レンズ」の絵です（0.6.3 で、天の川の帯を星の粒が見える形にもどしました）']},
+  {v:'0.6.1', d:'2026-11-29', items:['☁️ 背景の天の川を、ふわっとやわらかい帯にしました']},
+  {v:'0.6.0', d:'2026-11-29', items:['🌌 背景に天の川のような星の帯を加えました。時空の深さが変わるたびに、色もうねり方も違う帯にゆっくり移り変わります。宇宙の時間が進むぶんだけ流れ、止まれば止まります']},
+  {v:'0.5.1', d:'2026-11-29', items:['🌊 自動で進むときの動きを変えました。スタートは画面の真ん中から、ゆらゆらしながら下へ降りてきます。重力源を倒したあとは、いちど真ん中へ向かってから、また下へ戻ってきます']},
+  {v:'0.5.0', d:'2026-11-29', items:['♾️ スタートのときと、重力源を倒したあとの静かなあいだは、指を離していても原子が8の字を描いて進むようになりました（8の字は、三体問題で見つかった星の軌道の形です）','🛑 敵があらわれると、ブレーキがかかるように減速して静止します。指を動かすと、いつでも自分の操作にもどります']},
+  {v:'0.4.1', d:'2026-11-29', items:['🪐 重力に捕まった弾は、もっと長く回り、中心のすぐそばまで落ちてから弾き出されるようにしました。捕まっている様子が見やすくなります']},
+  {v:'0.4.0', d:'2026-11-29', items:['🎯 8つの重力源に、それぞれらしい攻撃を加えました','パルサー: 光の筋のビーム。後半は自転が急に速まる「グリッチ」','マグネター: 磁力線にそってすべる粒の列','連星: 重力波の形そのままの、2本の腕の渦巻き','ブラックホール: 地平線のそばを回る光の輪（光子球）が、ほどけて飛び出す','ワームホール: 時間のずれた弾は、輪の形で見分けられます','宇宙ひも: ひもを走る波が、通ったところから弾をはじき出す','赤い点: 暗く赤いガスのかたまり。繭が晴れると吹き飛ばされ、ジェットは光の筋に','偽の真空: 帽子のつばを転がる弾。泡の壁を抜けた弾は2つに分かれる']},
+  {v:'0.3.4', d:'2026-11-29', items:['🪐 重力に捕まって回り続けていた敵の弾が、しばらくすると重力のスリングショットで外へ弾き出されるようになりました（止まっているときの点線にも出ます）']},
+  {v:'0.3.3', d:'2026-11-29', items:['🪶 重力の効き目を見直しました。あなた・光子・緑のエネルギーが引き寄せられる強さを、これまでの半分にしました']},
+  {v:'0.3.2', d:'2026-11-29', items:['💚 緑のエネルギーも、重い天体にほどほどに引き寄せられるようになりました（ブラックホールの地平線に落ちたぶんは戻りません）']},
+  {v:'0.3.1', d:'2026-11-29', items:['🌠 やられたとき、すぐに結果を出さずに余韻を残すようにしました。宇宙の時間がゆっくり止まり、原子の電子が1段ずつ落ちながら最後の光を放ちます（画面をタップすると結果へ進めます）']},
+  {v:'0.3.0', d:'2026-11-29', items:['🌌 重力源が8つになりました。パルサー・連星・ブラックホールに、宇宙の謎から5つ（マグネター・ワームホール・宇宙ひも・赤い点・偽の真空）が加わり、8つで宇宙をひとめぐりします','🔦 あなたの光子も、重力ではっきり曲がるようになりました。重い天体のそばを狙うと、光子が吸い寄せられて当たります','📖 図鑑に5つ、実績に6つ加えました。深さの実績は8つでひとめぐりに合わせて見直しました']},
+  {v:'0.2.1', d:'2026-11-29', items:['🔤 右下の「励起準位 n=」を「パワー n=」に変えて、何の数字か分かりやすくしました']},
+  {v:'0.2.0', d:'2026-11-29', items:['🏆 実績を見直しました。最初のうちに次々と取れてしまっていたので、点数・深さ・倒した数・遊んだ回数の目標を引き上げ、重力源は「1度も当たらずに倒す」ことを目標にしました','🔁 条件が変わった実績は、取り直しになります（ブラックホール・かすり・図鑑などの条件が同じものは、そのまま残ります）']},
+  {v:'0.1.1', d:'2026-11-29', items:['📝 プレイ記録の送信を始めました（設定でいつでも止められます）']},
+  {v:'0.1.0', d:'2026-11-29', items:['🌌 PHOTON をはじめて公開しました','⏳ 指を動かしたぶんだけ宇宙の時間が進み、止めれば宇宙も止まります。止まっているあいだは、弾がこれから進む道が見えます','🪐 暗黒物質・パルサー・連星・ブラックホールが、弾も光もあなたも引き寄せます','🔭 図鑑・実績・設定・遊び方をそろえました']}
 ];
 /* ---------- プレイ記録: ゲームが終わるごとに1行、作者のGoogleフォーム(→共通スプレッドシートの「PHOTON」シート)へ。
    SHARE_URL が空のあいだは何も送らず、同意画面も出さない ---------- */
@@ -1005,7 +1222,7 @@ function newGame(){
   timeF=0;tfEff=0;nextExtend=EXT_AT(0);banner=null;dirPhase='waves';phaseBars=-1;fireAcc=0;flash=0;magnetAll=0;moveAcc=0;nextBoss='pulsar';
   G=blankG();
   music.reset();
-  setBanner('時空の深さ 1','');
+  setBanner(T('時空の深さ {0}',1),'');
   tip('move');
 }
 function setBanner(text,sub){banner={text,sub,t:0}}
@@ -1208,9 +1425,9 @@ function spawnWave(n){
 
 /* ---------- 重力源(ボス) ---------- */
 const BOSS_INFO={
-  pulsar:{name:'パルサー',sub:'灯台のように回る、光の拍動'},
-  binary:{name:'連星',sub:'ふたつの星が、重力の波を奏でる'},
-  hole:{name:'ブラックホール',sub:'光さえ逃れられない、時空の底'}
+  pulsar:{name:T('パルサー'),sub:T('灯台のように回る、光の拍動')},
+  binary:{name:T('連星'),sub:T('ふたつの星が、重力の波を奏でる')},
+  hole:{name:T('ブラックホール'),sub:T('光さえ逃れられない、時空の底')}
 };
 function makeBoss(kind){
   const b={kind,x:W/2,y:-80,ty:H*0.22,t:0,hp:1,max:1,r:22,enter:true,hit:0,rot:0,rotV:1.2,pulse:0,dead:false,s:[{x:0,y:0},{x:0,y:0}],orb:0,disk:[]};
@@ -1300,10 +1517,10 @@ const LAP2={
   }
 };
 /* 3周目からの宇宙: ビッグバンのたびに、その宇宙の物理の定数が変わる */
-const UNIS=[{id:'heavy',n:'重い宇宙',d:'重力が強い。弾もあなたもよく曲がり、暗黒物質の穴が多い'},
-  {id:'slow',n:'光の遅い宇宙',d:'弾は遅いが数が多く、色の変化が強い'},
-  {id:'expand',n:'膨張する宇宙',d:'弾は進むほど速くなる'},
-  {id:'dilate',n:'時間のゆがんだ宇宙',d:'重力源の近くで時間が大きく遅れる'}];
+const UNIS=[{id:'heavy',n:T('重い宇宙'),d:T('重力が強い。弾もあなたもよく曲がり、暗黒物質の穴が多い')},
+  {id:'slow',n:T('光の遅い宇宙'),d:T('弾は遅いが数が多く、色の変化が強い')},
+  {id:'expand',n:T('膨張する宇宙'),d:T('弾は進むほど速くなる')},
+  {id:'dilate',n:T('時間のゆがんだ宇宙'),d:T('重力源の近くで時間が大きく遅れる')}];
 function uniO(){const lap=Math.floor(loop/8);return lap>=2?UNIS[(lap-2)%UNIS.length]:null}
 function uni(){const u=uniO();return u?u.id:''}
 function bossStep(b,s){
@@ -1351,7 +1568,7 @@ function bossDie(b){
   bullets.length=0;dropMotes(b.x,b.y,30);magnetAll=4;flash=1;
   S.kill(true);S.boss();
   dirPhase='clear';phaseBars=0;
-  setBanner('重力源を観測しきった','+'+pts.toLocaleString());
+  setBanner(T('重力源を観測しきった'),'+'+pts.toLocaleString());
 }
 
 /* ---------- 宇宙の謎の重力源(パルサー・連星・ブラックホールに加えて5つ) ----------
@@ -1363,11 +1580,11 @@ const LAPN=()=>2*Math.min(1,Math.floor(loop/8));   // 弾の数の上積みも2�
 const SHOT_V=640,SHOT_G=3.5;   // 光子の速さと、重力での曲がり方(目で見てわかるように強めてある)
 const BOSS_ORDER=['pulsar','magnetar','binary','hole','worm','string','lrd','vacuum'];
 Object.assign(BOSS_INFO,{
-  magnetar:{name:'マグネター',sub:'一瞬の電波が、宇宙を渡る'},
-  worm:{name:'ワームホール',sub:'入口と出口で、時間がずれている'},
-  string:{name:'宇宙ひも',sub:'宇宙のはじまりに残った、時空の傷あと'},
-  lrd:{name:'赤い点',sub:'若すぎる巨人が、繭の中で育つ'},
-  vacuum:{name:'偽の真空',sub:'この世の摂理が、書きかわる'}
+  magnetar:{name:T('マグネター'),sub:T('一瞬の電波が、宇宙を渡る')},
+  worm:{name:T('ワームホール'),sub:T('入口と出口で、時間がずれている')},
+  string:{name:T('宇宙ひも'),sub:T('宇宙のはじまりに残った、時空の傷あと')},
+  lrd:{name:T('赤い点'),sub:T('若すぎる巨人が、繭の中で育つ')},
+  vacuum:{name:T('偽の真空'),sub:T('この世の摂理が、書きかわる')}
 });
 let BXc=null;
 function fireP(x,y,a,spd,size,props){const n0=bullets.length;fire(x,y,a,spd,size);if(bullets.length>n0&&props)Object.assign(bullets[bullets.length-1],props)}
@@ -1786,14 +2003,14 @@ function drawNebula(){
    深さ1・2は2段階(これまでの後半)、深さ3〜4は3段階、深さ5からは4段階 */
 function bossStages(){return loop<2?2:loop<4?3:4}
 const AWAKE_TXT={
-  pulsar:{3:'自転がさらに速まる',4:'灯台が狂ったように回る'},
-  magnetar:{3:'磁力線がつなぎかわる',4:'星震が止まらない'},
-  binary:{3:'ふたつの星が近づいていく',4:'合体の直前、重力波が高鳴る'},
-  hole:{3:'両極からジェットが噴き出す',4:'光子球があふれ出す'},
-  worm:{3:'のどが揺らぎはじめる',4:'時間のずれが広がっていく'},
-  string:{3:'ひもが激しく波打つ',4:'輪が次々にちぎれる'},
-  lrd:{3:'強い風が吹き荒れる',4:'限界をこえて輝く'},
-  vacuum:{3:'泡が加速していく',4:'泡の壁がくずれはじめる'}
+  pulsar:{3:T('自転がさらに速まる'),4:T('灯台が狂ったように回る')},
+  magnetar:{3:T('磁力線がつなぎかわる'),4:T('星震が止まらない')},
+  binary:{3:T('ふたつの星が近づいていく'),4:T('合体の直前、重力波が高鳴る')},
+  hole:{3:T('両極からジェットが噴き出す'),4:T('光子球があふれ出す')},
+  worm:{3:T('のどが揺らぎはじめる'),4:T('時間のずれが広がっていく')},
+  string:{3:T('ひもが激しく波打つ'),4:T('輪が次々にちぎれる')},
+  lrd:{3:T('強い風が吹き荒れる'),4:T('限界をこえて輝く')},
+  vacuum:{3:T('泡が加速していく'),4:T('泡の壁がくずれはじめる')}
 };
 function bossStageUp(b,st){
   b.pulse=1;flash=Math.max(flash,0.45);ringFx(b.x,b.y,W*0.8,[255,220,170],1.3);gwaves.push({x:b.x,y:b.y,r:0,amp:12,rot:0});
@@ -1885,11 +2102,11 @@ function onBar(){
       S.wave();   // 予告は音だけ
     }
   }else if(dirPhase==='warn'){
-    if(phaseBars>=2){boss=makeBoss(nextBoss);dirPhase='boss';phaseBars=0;S.boss();{const inf=BOSS_INFO[nextBoss];setBanner('重力異常 — '+inf.name,inf.sub);banner.hold=1}markFound(nextBoss);rcMark('b');G.bossT=worldT;G.bossHit=0;tip('boss')}
+    if(phaseBars>=2){boss=makeBoss(nextBoss);dirPhase='boss';phaseBars=0;S.boss();{const inf=BOSS_INFO[nextBoss];setBanner(T('重力異常 — {0}',inf.name),inf.sub);banner.hold=1}markFound(nextBoss);rcMark('b');G.bossT=worldT;G.bossHit=0;tip('boss')}
   }else if(dirPhase==='clear'){
     if(phaseBars>=3){boss=null;loop++;achDepth();rcMark('d');dirPhase='waves';phaseBars=-1;
-      if(loop%BOSS_ORDER.length===0){{const u=uniO();setBanner('ビッグバン',u?'ここは「'+u.n+'」 — '+u.d:(loop/BOSS_ORDER.length+1)+'周目の宇宙では、重力源がそれぞれ新しい技を見せる')}flash=1.2}
-      else setBanner('時空の深さ '+(loop+1),'宇宙はさらに速く、濃くなっていく')}
+      if(loop%BOSS_ORDER.length===0){{const u=uniO();setBanner(T('ビッグバン'),u?T('ここは「{0}」 — {1}',u.n,u.d):T('{0}周目の宇宙では、重力源がそれぞれ新しい技を見せる',loop/BOSS_ORDER.length+1))}flash=1.2}
+      else setBanner(T('時空の深さ {0}',loop+1),T('宇宙はさらに速く、濃くなっていく'))}
   }
 }
 function onStep(i,ago){
@@ -1903,7 +2120,7 @@ function onStep(i,ago){
 function addScore(v){
   score+=v;
   if(score>=nextExtend){nextExtend=extNext(nextExtend);
-    if(lives<3){lives++;S.power();setBanner('電子をひとつ捕まえた','光は、まだ尽きない')}}
+    if(lives<3){lives++;S.power();setBanner(T('電子をひとつ捕まえた'),T('光は、まだ尽きない'))}}
   achScore();
 }
 /* 被弾 = 電離。強い粒子(敵弾)が当たると、光を放っていた電子がはじき飛ばされ、原子はむき出しの核(イオン)になる。
@@ -2483,17 +2700,23 @@ function drawWorld(rdt,stop){
   ctx.globalCompositeOperation='source-over';
   if(state==='over'&&DEATH)drawDeath();else drawPlayer();
 }
+function wrapTxt(s,size,weight,mw){   // 幅 mw に収まるように行を分ける(英語は単語ごと、日本語は文字ごと)
+  ctx.font=(weight||400)+' '+size+'px '+FONT;if(ctx.measureText(s).width<=mw)return[s];
+  const sp=!/[ぁ-んァ-ヶ一-龠]/.test(s),u=sp?s.split(' '):[...s],L=[];let c='';
+  for(const w of u){const n=c?c+(sp?' ':'')+w:w;if(c&&ctx.measureText(n).width>mw){L.push(c);c=w}else c=n}
+  if(c)L.push(c);return L;
+}
 function txt(s,x,y,size,col,align,weight){ctx.font=(weight||400)+' '+size+'px '+FONT;ctx.fillStyle=col;ctx.textAlign=align||'left';ctx.fillText(s,x,y)}
 function drawHUD(stop){
-  ctx.textBaseline='alphabetic';const T=SAT;
-  txt(score.toLocaleString(),14,T+28,19,'rgba(235,242,255,0.95)','left',800);
-  txt('深さ '+(loop+1)+(uniO()?'・'+uniO().n:''),14,T+47,12,'rgba(160,185,240,0.85)','left',500);
+  ctx.textBaseline='alphabetic';const TP=SAT;
+  txt(score.toLocaleString(),14,TP+28,19,'rgba(235,242,255,0.95)','left',800);
+  txt(uniO()?T('深さ {0}・{1}',loop+1,uniO().n):T('深さ {0}',loop+1),14,TP+47,12,'rgba(160,185,240,0.85)','left',500);
   {const nE=Math.min(8,Math.max(0,lives-(player&&player.ion&&player.ion.ph===0?1:0)));   // 残機 = まだ捕まえられる電子(飛んでいるあいだは1つ減って見える)
-   for(let i=0;i<nE;i++){const x=W-18-i*15,y=T+66;ctx.strokeStyle='rgba(150,210,255,0.45)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,5.5,0,TAU);ctx.stroke();
+   for(let i=0;i<nE;i++){const x=W-18-i*15,y=TP+66;ctx.strokeStyle='rgba(150,210,255,0.45)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,5.5,0,TAU);ctx.stroke();
      ctx.fillStyle='rgba(255,248,230,0.95)';ctx.beginPath();ctx.arc(x,y,2.3,0,TAU);ctx.fill()}}
-  if(grazeCombo>=3)txt('かすり ×'+grazeCombo,W-14,T+90,12,'rgba(200,225,255,0.85)','right',500);
+  if(grazeCombo>=3)txt(T('かすり ×{0}',grazeCombo),W-14,TP+90,12,'rgba(200,225,255,0.85)','right',500);
   if(boss&&!boss.dead&&!boss.enter){
-    const w=W-28,r=clamp(boss.hp/boss.max,0,1),y=T+100;
+    const w=W-28,r=clamp(boss.hp/boss.max,0,1),y=TP+100;
     ctx.fillStyle='rgba(120,150,255,0.18)';ctx.fillRect(14,y,w,3);
     const lg=ctx.createLinearGradient(14,0,14+w,0);lg.addColorStop(0,'#ff9a7a');lg.addColorStop(1,'#9fc6ff');
     ctx.fillStyle=lg;ctx.fillRect(14,y,w*r,3);
@@ -2501,23 +2724,25 @@ function drawHUD(stop){
   }
   // 時の流れ
   const by=H-22-SAB,tfH=RP?RP.spd:tfEff;   // リプレイ中は、遊んでいたときの速さ
-  txt((RP?'そのときの速さ ×':'時の流れ ×')+tfH.toFixed(2),14,by-8,12,RP?'rgba(255,225,180,0.9)':'rgba(190,210,255,0.85)','left',RP?700:500);
+  txt(RP?T('そのときの速さ ×{0}',tfH.toFixed(2)):T('時の流れ ×{0}',tfH.toFixed(2)),14,by-8,12,RP?'rgba(255,225,180,0.9)':'rgba(190,210,255,0.85)','left',RP?700:500);
   ctx.fillStyle='rgba(120,150,255,0.2)';ctx.fillRect(14,by,96,3);
   const lg=ctx.createLinearGradient(14,0,110,0);lg.addColorStop(0,'#9fc6ff');lg.addColorStop(1,'#ffd9a0');
   ctx.fillStyle=lg;ctx.fillRect(14,by,96*clamp(tfH/1.6,0,1),3);
   // 励起準位
   const need=power<STREAMS.length?LV[power]:LV[power-1],prev=LV[power-1],pr=power<STREAMS.length?clamp((powerXP-prev)/(need-prev),0,1):1;
-  if(player&&player.ion)txt('電子なし',W-14,by-8,12,'rgba(255,170,170,0.85)','right',500);   // むき出しの核: 光を放てない
-  else txt('パワー n='+power,W-14,by-8,12,'rgba(150,255,170,0.85)','right',500);
+  if(player&&player.ion)txt(T('電子なし'),W-14,by-8,12,'rgba(255,170,170,0.85)','right',500);   // むき出しの核: 光を放てない
+  else txt(T('パワー n={0}',power),W-14,by-8,12,'rgba(150,255,170,0.85)','right',500);
   ctx.fillStyle='rgba(120,255,140,0.18)';ctx.fillRect(W-110,by,96,3);
   ctx.fillStyle='rgba(130,255,150,0.9)';ctx.fillRect(W-110,by,96*pr,3);
-  if(stop>0.6){const a=(0.45+0.25*Math.sin(realT*2.4))*stop;txt('— 静止 —',W/2,by-30,13,'rgba(200,220,255,'+a+')','center',500)}
+  if(stop>0.6){const a=(0.45+0.25*Math.sin(realT*2.4))*stop;txt(T('— 静止 —'),W/2,by-30,13,'rgba(200,220,255,'+a+')','center',500)}
 }
 function drawBanner(){
   if(!banner)return;
   const t=banner.t,a=t<0.5?t/0.5:t>3.4?Math.max(0,(4.2-t)/0.8):1;
-  txt(banner.text,W/2,H*0.42,21,'rgba(235,242,255,'+a+')','center',800);
-  if(banner.sub)txt(banner.sub,W/2,H*0.42+26,13,'rgba(170,195,245,'+(a*0.9)+')','center',500);
+  const mw=W-28;   // 画面の幅に収める(英語は長くなるので、見出しは縮め、説明は折り返す)
+  ctx.font='800 21px '+FONT;const tw=ctx.measureText(banner.text).width;
+  txt(banner.text,W/2,H*0.42,tw>mw?Math.max(14,21*mw/tw):21,'rgba(235,242,255,'+a+')','center',800);
+  if(banner.sub)wrapTxt(banner.sub,13,500,mw).forEach((l,i)=>txt(l,W/2,H*0.42+26+i*17,13,'rgba(170,195,245,'+(a*0.9)+')','center',500));
 }
 
 /* ---------- 音の入口: BGM(曲・静止中の曲・うなり)と効果音を、設定の音量で ---------- */
@@ -2580,43 +2805,43 @@ document.addEventListener('pointerdown',()=>initAudio(),{capture:true});
 
 /* ---------- 実績(33、うち5はシークレット) ---------- */
 const ACHS=[
-  {id:'bp2',ic:'💫',n:'灯台を消す',d:'1度も当たらずに、パルサーを倒す'},
-  {id:'bb2',ic:'🌗',n:'重力波をこえて',d:'1度も当たらずに、連星を倒す'},
-  {id:'bm2',ic:'🧲',n:'磁場をくぐって',d:'1度も当たらずに、マグネターを倒す'},
-  {id:'bh',ic:'⚫',n:'光の届かぬ底',d:'ブラックホールを倒す'},
-  {id:'bhc',ic:'🕳️',n:'事象の地平面の外で',d:'1度も当たらずに、ブラックホールを倒す'},
-  {id:'bw2',ic:'🔁',n:'時空のトンネル',d:'1度も当たらずに、ワームホールを倒す'},
-  {id:'bs2',ic:'🎻',n:'ひもを弾く',d:'1度も当たらずに、宇宙ひもを倒す'},
-  {id:'br2',ic:'🔴',n:'繭の中の巨人',d:'1度も当たらずに、赤い点を倒す'},
-  {id:'bv',ic:'💥',n:'ビッグバン',d:'偽の真空を倒し、新しい宇宙を始める'},
-  {id:'bv2',ic:'🌅',n:'摂理を守りぬく',d:'1度も当たらずに、偽の真空を倒す'},
-  {id:'l7b',ic:'🌈',n:'すべてのスペクトル',d:'パワー n=7 のまま、重力源を倒す'},
-  {id:'clean2',ic:'🛡️',n:'無傷の観測',d:'1度も当たらずに、時空の深さ4にたどりつく'},
-  {id:'d5',ic:'🌌',n:'宇宙の深淵',d:'ブラックホールをこえて、時空の深さ5にたどりつく'},
-  {id:'d9',ic:'♾️',n:'ひとめぐり',d:'8つの重力源をこえて、時空の深さ9にたどりつく'},
-  {id:'d17',ic:'✴️',n:'ふためぐり',d:'時空の深さ17にたどりつく'},
-  {id:'d25',ic:'⏳',n:'時の果て',d:'時空の深さ25にたどりつく'},
-  {id:'p300k',ic:'⭐',n:'300,000点',d:'1回の観測で300,000点'},
-  {id:'p1m',ic:'🌟',n:'1,000,000点',d:'1回の観測で1,000,000点'},
-  {id:'p3m',ic:'🏅',n:'3,000,000点',d:'1回の観測で3,000,000点'},
-  {id:'p10m',ic:'👑',n:'10,000,000点',d:'1回の観測で10,000,000点'},
-  {id:'g50',ic:'🎶',n:'ハミング',d:'1回の観測で50回かすめる'},
-  {id:'g200',ic:'🎤',n:'スキャット',d:'1回の観測で200回かすめる'},
-  {id:'g500',ic:'🎼',n:'宇宙の合唱',d:'1回の観測で500回かすめる'},
-  {id:'k1000',ic:'✨',n:'千の光',d:'これまでに1,000体倒す'},
-  {id:'k5000',ic:'🌠',n:'光の洪水',d:'これまでに5,000体倒す'},
-  {id:'k20000',ic:'🌊',n:'光の海',d:'これまでに20,000体倒す'},
-  {id:'n10',ic:'📡',n:'観測者',d:'10回遊ぶ'},
-  {id:'n50',ic:'🛰️',n:'ベテラン観測者',d:'50回遊ぶ'},
-  {id:'n100',ic:'🔭',n:'観測所のぬし',d:'100回遊ぶ'},
-  {id:'day3',ic:'📅',n:'3日間の観測',d:'3日間遊ぶ'},
-  {id:'day7',ic:'🗓️',n:'1週間の観測',d:'7日間遊ぶ'},
-  {id:'gal',ic:'📖',n:'宇宙図鑑',d:'図鑑をすべて埋める'},
-  {id:'still',ic:'🧘',n:'凍った宇宙',d:'観測中に、指を止めたまま1分ながめる',secret:1},
-  {id:'hor',ic:'🌀',n:'地平線すれすれ',d:'ブラックホールの地平線のすぐそばを、無事に通りぬける',secret:1},
-  {id:'fast3',ic:'⚡',n:'光速撃破',d:'連星を、あらわれてから世界の時間で25秒以内に倒す',secret:1},
-  {id:'last2',ic:'❤️‍🔥',n:'最後の光',d:'残り1機で、ブラックホールを倒す',secret:1},
-  {id:'night',ic:'🌙',n:'夜ふけの観測',d:'午前0時から4時のあいだに遊ぶ',secret:1}
+  {id:'bp2',ic:'💫',n:T('灯台を消す'),d:T('1度も当たらずに、パルサーを倒す')},
+  {id:'bb2',ic:'🌗',n:T('重力波をこえて'),d:T('1度も当たらずに、連星を倒す')},
+  {id:'bm2',ic:'🧲',n:T('磁場をくぐって'),d:T('1度も当たらずに、マグネターを倒す')},
+  {id:'bh',ic:'⚫',n:T('光の届かぬ底'),d:T('ブラックホールを倒す')},
+  {id:'bhc',ic:'🕳️',n:T('事象の地平面の外で'),d:T('1度も当たらずに、ブラックホールを倒す')},
+  {id:'bw2',ic:'🔁',n:T('時空のトンネル'),d:T('1度も当たらずに、ワームホールを倒す')},
+  {id:'bs2',ic:'🎻',n:T('ひもを弾く'),d:T('1度も当たらずに、宇宙ひもを倒す')},
+  {id:'br2',ic:'🔴',n:T('繭の中の巨人'),d:T('1度も当たらずに、赤い点を倒す')},
+  {id:'bv',ic:'💥',n:T('ビッグバン'),d:T('偽の真空を倒し、新しい宇宙を始める')},
+  {id:'bv2',ic:'🌅',n:T('摂理を守りぬく'),d:T('1度も当たらずに、偽の真空を倒す')},
+  {id:'l7b',ic:'🌈',n:T('すべてのスペクトル'),d:T('パワー n=7 のまま、重力源を倒す')},
+  {id:'clean2',ic:'🛡️',n:T('無傷の観測'),d:T('1度も当たらずに、時空の深さ4にたどりつく')},
+  {id:'d5',ic:'🌌',n:T('宇宙の深淵'),d:T('ブラックホールをこえて、時空の深さ5にたどりつく')},
+  {id:'d9',ic:'♾️',n:T('ひとめぐり'),d:T('8つの重力源をこえて、時空の深さ9にたどりつく')},
+  {id:'d17',ic:'✴️',n:T('ふためぐり'),d:T('時空の深さ17にたどりつく')},
+  {id:'d25',ic:'⏳',n:T('時の果て'),d:T('時空の深さ25にたどりつく')},
+  {id:'p300k',ic:'⭐',n:T('300,000点'),d:T('1回の観測で300,000点')},
+  {id:'p1m',ic:'🌟',n:T('1,000,000点'),d:T('1回の観測で1,000,000点')},
+  {id:'p3m',ic:'🏅',n:T('3,000,000点'),d:T('1回の観測で3,000,000点')},
+  {id:'p10m',ic:'👑',n:T('10,000,000点'),d:T('1回の観測で10,000,000点')},
+  {id:'g50',ic:'🎶',n:T('ハミング'),d:T('1回の観測で50回かすめる')},
+  {id:'g200',ic:'🎤',n:T('スキャット'),d:T('1回の観測で200回かすめる')},
+  {id:'g500',ic:'🎼',n:T('宇宙の合唱'),d:T('1回の観測で500回かすめる')},
+  {id:'k1000',ic:'✨',n:T('千の光'),d:T('これまでに1,000体倒す')},
+  {id:'k5000',ic:'🌠',n:T('光の洪水'),d:T('これまでに5,000体倒す')},
+  {id:'k20000',ic:'🌊',n:T('光の海'),d:T('これまでに20,000体倒す')},
+  {id:'n10',ic:'📡',n:T('観測者'),d:T('10回遊ぶ')},
+  {id:'n50',ic:'🛰️',n:T('ベテラン観測者'),d:T('50回遊ぶ')},
+  {id:'n100',ic:'🔭',n:T('観測所のぬし'),d:T('100回遊ぶ')},
+  {id:'day3',ic:'📅',n:T('3日間の観測'),d:T('3日間遊ぶ')},
+  {id:'day7',ic:'🗓️',n:T('1週間の観測'),d:T('7日間遊ぶ')},
+  {id:'gal',ic:'📖',n:T('宇宙図鑑'),d:T('図鑑をすべて埋める')},
+  {id:'still',ic:'🧘',n:T('凍った宇宙'),d:T('観測中に、指を止めたまま1分ながめる'),secret:1},
+  {id:'hor',ic:'🌀',n:T('地平線すれすれ'),d:T('ブラックホールの地平線のすぐそばを、無事に通りぬける'),secret:1},
+  {id:'fast3',ic:'⚡',n:T('光速撃破'),d:T('連星を、あらわれてから世界の時間で25秒以内に倒す'),secret:1},
+  {id:'last2',ic:'❤️‍🔥',n:T('最後の光'),d:T('残り1機で、ブラックホールを倒す'),secret:1},
+  {id:'night',ic:'🌙',n:T('夜ふけの観測'),d:T('午前0時から4時のあいだに遊ぶ'),secret:1}
 ];
 let ACH=load(LS_ACH,{u:{},st:{}});if(!ACH.u)ACH.u={};if(!ACH.st)ACH.st={};
 function achSave(){store(LS_ACH,ACH)}
@@ -2629,7 +2854,7 @@ function achGive(id,silent){if(RP)return;
 }
 function achNext(){
   if(achShowing||!achQ.length)return;achShowing=true;const a=achQ.shift(),el=$('#achT');
-  el.innerHTML=`<span class="ai">${a.ic}</span><span><small>🏆 実績を達成</small><b>${a.n}</b><i>${a.d}</i></span>`;
+  el.innerHTML=`<span class="ai">${a.ic}</span><span><small>${T('🏆 実績を達成')}</small><b>${a.n}</b><i>${a.d}</i></span>`;
   el.classList.add('show');if(ac&&SET.sound){const t=ac.currentTime+0.02;[76,79,83,88].forEach((m,i)=>bell(m,t+i*0.08,0.4,sfxBus,1.2))}
   setTimeout(()=>{el.classList.remove('show');setTimeout(()=>{achShowing=false;achNext()},450)},3000);
 }
@@ -2654,32 +2879,32 @@ function showAch(back){
   const got=achGot(),tile=a=>{const u=ACH.u[a.id];return`<button class="at ${u?'':'lock'}" data-a="${a.id}">${!u&&a.secret?'？':a.ic}</button>`};
   open(`<h2>🏆 実績</h2><div class="am"><div><i style="width:${got/achN()*100}%"></i></div><b>${got} / ${achN()}</b></div>
     <div class="ag">${ACHS.filter(a=>!a.secret).map(tile).join('')}</div><div class="as">シークレット</div><div class="ag">${ACHS.filter(a=>a.secret).map(tile).join('')}</div>
-    <div class="ad" id="achD">アイコンをタップすると、くわしく見られます</div><button class="btn" id="aB">${back?'戻る':'閉じる'}</button>`);
+    <div class="ad" id="achD">アイコンをタップすると、くわしく見られます</div><button class="btn" id="aB">${back?T('戻る'):T('閉じる')}</button>`);
   document.querySelectorAll('.at').forEach(b=>b.onclick=()=>{const a=ACHS.find(x=>x.id===b.dataset.a),u=ACH.u[a.id];
     document.querySelectorAll('.at.sel').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
-    $('#achD').innerHTML=!u&&a.secret?'<b>？？？</b><br>シークレット実績。宇宙のどこかで見つかるかも':`<b>${a.ic} ${a.n}</b><br>${a.d}${u?`<br><small>✅ ${new Date(u).toLocaleDateString('ja-JP')}</small>`:''}`});
+    $('#achD').innerHTML=!u&&a.secret?'<b>？？？</b><br>'+T('シークレット実績。宇宙のどこかで見つかるかも'):`<b>${a.ic} ${a.n}</b><br>${a.d}${u?`<br><small>✅ ${new Date(u).toLocaleDateString(TKL.lang==='ja'?'ja-JP':'en-US')}</small>`:''}`});
   $('#aB').onclick=back||close;
 }
 
 /* ---------- 図鑑: 観測したものの記録 ---------- */
 const DEX=[
-  {id:'you',s:'あなた',n:'あなた(光を放つ原子)',d:'エネルギーを集めると電子が高い準位へ跳ね上がり、落ちるたびに光子を放つ。動けば波のように揺らぎ、止まれば一点の粒になる。'},
-  {id:'photon',s:'光子',n:'光子',d:'あなたが撃ち出す光のつぶ。色は水素のスペクトル線。重力のそばでは、ほかの何よりも大きく曲がる。'},
-  {id:'quantum',s:'エネルギー量子',n:'エネルギー量子',d:'倒した粒子が残す、ひとかけらのエネルギー。集めるほどパワー（電子の準位）が上がり、光子の扇が広がる。'},
-  {id:'probe',s:'陽電子',n:'陽電子',d:'電子を鏡に映した反物質。プラスの電荷から電場が湧き出す。倒すと対消滅し、2本のガンマ線が正反対へ飛び去る。'},
-  {id:'triad',s:'陽子',n:'陽子',d:'赤・緑・青の色荷をもつ3つのクォークを、波打つグルーオンがつないでいる。三つ子のように隊列を組んでやってくる。'},
-  {id:'comet',s:'荷電粒子',n:'荷電粒子',d:'磁場の中でらせんを描いて走る。通り道に、泡箱の飛跡のような弾を落としていく。'},
-  {id:'spinner',s:'原子',n:'原子',d:'陽子と中性子の核を、3本の電子軌道が囲む。しばらく居すわって、拍に合わせて輪の弾を放つ。'},
-  {id:'lancer',s:'スピン粒子',n:'スピン粒子',d:'自転の向きを示す矢印が、すりこぎのように首をふる。あなたを狙って、弾を一列に撃ちこむ。'},
-  {id:'dm',s:'暗黒物質',n:'暗黒物質',d:'光を出さない、見えない重力のかたまり。空間のゆがみと、背景の星のゆがみだけが、その居場所を教えてくれる。ふいに現れて沈み込み、しばらくすると元に戻る。大きく浅い穴と、小さく深い穴がある。'},
-  {id:'pulsar',s:'パルサー',n:'パルサー',d:'灯台のように回る中性子星。回転する光のビームが、曲の拍を刻む。'},
-  {id:'binary',s:'連星',n:'連星',d:'回り合うふたつの星。ひと回りごとに重力波が広がり、時空のマス目と弾をゆらす。'},
-  {id:'hole',s:'ブラックホール',n:'ブラックホール',d:'光さえ逃れられない時空の底。降着円盤の弾が渦を巻き、地平線のふちではホーキング放射の粒が生まれる。'},
-  {id:'magnetar',s:'マグネター',n:'マグネター',d:'地球の磁場の千兆倍をこえる磁場をもつ中性子星。一瞬だけ光る電波「高速電波バースト」の出どころの一つとわかってきたが、すべての正体はまだ謎。閃光は宇宙を渡るうちに、高い周波数(青)ほど先に、低い周波数(赤)ほど遅れて届く。電気を帯びた弾は磁場でくるりと曲がるが、電気をもたない光子はまっすぐ進む。'},
-  {id:'worm',s:'ワームホール',n:'ワームホール',d:'離れた2つの場所をつなぐ時空のトンネル。相対論の方程式には解があるが、通り抜けられる形で保つには「負のエネルギー」をもつ物質がいり、実在するかはわからない。入ったものは、もう一方の口から出てくる。口どうしの時間がずれていると、入る前のものが先に出てくる。光子が通り抜けるたびに、のどは不安定になる。'},
-  {id:'string',s:'宇宙ひも',n:'宇宙ひも',d:'宇宙が冷えて固まるときに残ったかもしれない、細くて重い時空の傷あと。予言されているが、まだ見つかっていない。引き寄せる力はないのに、まわりの空間がくさび形に欠けていて、向こう側のものが2重に見え、またいだものは位置が飛ぶ。ひもの折れ目からは重力波が出る。ちぎれた輪が縮んでつぶれると、重い穴が生まれるかもしれない。'},
-  {id:'lrd',s:'赤い点',n:'赤い点(リトル・レッド・ドット)',d:'ウェッブ宇宙望遠鏡が初期の宇宙に見つけた、小さく赤い天体。ブラックホールのようなのにX線がほとんど出ず、明るさも揺らがない。濃いガスの繭に包まれて急成長する巨大ブラックホールだとする説が出ているが、まだ決着はついていない。繭が晴れると青いクエーサーがあらわれ、ジェットはこちらを向いたときだけまぶしく光る。'},
-  {id:'vacuum',s:'偽の真空',n:'偽の真空',d:'ヒッグス粒子とトップクォークの質量の測定は、今の宇宙の真空が、いちばん安定な状態ではない「準安定」である可能性を示している。どこかで本当の真空の泡が生まれると、光に近い速さで広がり、中では物理法則そのものが変わる。泡の壁を抜けた弾は、法則の違う真空で2つに分かれる。泡の中には暗黒の穴が湧き、何もないところから粒子が対になって生まれる。倒すと、新しい宇宙が始まる。'},
+  {id:'you',s:T('あなた'),n:T('あなた(光を放つ原子)'),d:T('エネルギーを集めると電子が高い準位へ跳ね上がり、落ちるたびに光子を放つ。動けば波のように揺らぎ、止まれば一点の粒になる。')},
+  {id:'photon',s:T('光子'),n:T('光子'),d:T('あなたが撃ち出す光のつぶ。色は水素のスペクトル線。重力のそばでは、ほかの何よりも大きく曲がる。')},
+  {id:'quantum',s:T('エネルギー量子'),n:T('エネルギー量子'),d:T('倒した粒子が残す、ひとかけらのエネルギー。集めるほどパワー（電子の準位）が上がり、光子の扇が広がる。')},
+  {id:'probe',s:T('陽電子'),n:T('陽電子'),d:T('電子を鏡に映した反物質。プラスの電荷から電場が湧き出す。倒すと対消滅し、2本のガンマ線が正反対へ飛び去る。')},
+  {id:'triad',s:T('陽子'),n:T('陽子'),d:T('赤・緑・青の色荷をもつ3つのクォークを、波打つグルーオンがつないでいる。三つ子のように隊列を組んでやってくる。')},
+  {id:'comet',s:T('荷電粒子'),n:T('荷電粒子'),d:T('磁場の中でらせんを描いて走る。通り道に、泡箱の飛跡のような弾を落としていく。')},
+  {id:'spinner',s:T('原子'),n:T('原子'),d:T('陽子と中性子の核を、3本の電子軌道が囲む。しばらく居すわって、拍に合わせて輪の弾を放つ。')},
+  {id:'lancer',s:T('スピン粒子'),n:T('スピン粒子'),d:T('自転の向きを示す矢印が、すりこぎのように首をふる。あなたを狙って、弾を一列に撃ちこむ。')},
+  {id:'dm',s:T('暗黒物質'),n:T('暗黒物質'),d:T('光を出さない、見えない重力のかたまり。空間のゆがみと、背景の星のゆがみだけが、その居場所を教えてくれる。ふいに現れて沈み込み、しばらくすると元に戻る。大きく浅い穴と、小さく深い穴がある。')},
+  {id:'pulsar',s:T('パルサー'),n:T('パルサー'),d:T('灯台のように回る中性子星。回転する光のビームが、曲の拍を刻む。')},
+  {id:'binary',s:T('連星'),n:T('連星'),d:T('回り合うふたつの星。ひと回りごとに重力波が広がり、時空のマス目と弾をゆらす。')},
+  {id:'hole',s:T('ブラックホール'),n:T('ブラックホール'),d:T('光さえ逃れられない時空の底。降着円盤の弾が渦を巻き、地平線のふちではホーキング放射の粒が生まれる。')},
+  {id:'magnetar',s:T('マグネター'),n:T('マグネター'),d:T('地球の磁場の千兆倍をこえる磁場をもつ中性子星。一瞬だけ光る電波「高速電波バースト」の出どころの一つとわかってきたが、すべての正体はまだ謎。閃光は宇宙を渡るうちに、高い周波数(青)ほど先に、低い周波数(赤)ほど遅れて届く。電気を帯びた弾は磁場でくるりと曲がるが、電気をもたない光子はまっすぐ進む。')},
+  {id:'worm',s:T('ワームホール'),n:T('ワームホール'),d:T('離れた2つの場所をつなぐ時空のトンネル。相対論の方程式には解があるが、通り抜けられる形で保つには「負のエネルギー」をもつ物質がいり、実在するかはわからない。入ったものは、もう一方の口から出てくる。口どうしの時間がずれていると、入る前のものが先に出てくる。光子が通り抜けるたびに、のどは不安定になる。')},
+  {id:'string',s:T('宇宙ひも'),n:T('宇宙ひも'),d:T('宇宙が冷えて固まるときに残ったかもしれない、細くて重い時空の傷あと。予言されているが、まだ見つかっていない。引き寄せる力はないのに、まわりの空間がくさび形に欠けていて、向こう側のものが2重に見え、またいだものは位置が飛ぶ。ひもの折れ目からは重力波が出る。ちぎれた輪が縮んでつぶれると、重い穴が生まれるかもしれない。')},
+  {id:'lrd',s:T('赤い点'),n:T('赤い点(リトル・レッド・ドット)'),d:T('ウェッブ宇宙望遠鏡が初期の宇宙に見つけた、小さく赤い天体。ブラックホールのようなのにX線がほとんど出ず、明るさも揺らがない。濃いガスの繭に包まれて急成長する巨大ブラックホールだとする説が出ているが、まだ決着はついていない。繭が晴れると青いクエーサーがあらわれ、ジェットはこちらを向いたときだけまぶしく光る。')},
+  {id:'vacuum',s:T('偽の真空'),n:T('偽の真空'),d:T('ヒッグス粒子とトップクォークの質量の測定は、今の宇宙の真空が、いちばん安定な状態ではない「準安定」である可能性を示している。どこかで本当の真空の泡が生まれると、光に近い速さで広がり、中では物理法則そのものが変わる。泡の壁を抜けた弾は、法則の違う真空で2つに分かれる。泡の中には暗黒の穴が湧き、何もないところから粒子が対になって生まれる。倒すと、新しい宇宙が始まる。')},
 ];
 function markFound(id){if(RP)return;
   if(ST.found.includes(id))return;ST.found.push(id);if(G)G.found.push(id);store(LS_ST,ST);
@@ -2714,15 +2939,15 @@ function paintDex(el,id,px){
 }
 function showGallery(back){
   const got=DEX.filter(x=>ST.found.includes(x.id)).length;
-  open(`<h2>図鑑</h2><div class="gmeter">観測したもの ${got} / ${DEX.length}</div>
-    ${DEX.map(x=>{const f=ST.found.includes(x.id);return`<div class="hrow${f?'':' lock'}"><canvas data-x="${x.id}"></canvas><p>${f?`<b>${x.n}</b>${x.d}`:'<b>？？？</b>まだ観測していない'}</p></div>`}).join('')}
-    <button class="btn" id="gB">${back?'戻る':'閉じる'}</button>`);
+  open(`<h2>図鑑</h2><div class="gmeter">${T('観測したもの {0} / {1}',got,DEX.length)}</div>
+    ${DEX.map(x=>{const f=ST.found.includes(x.id);return`<div class="hrow${f?'':' lock'}"><canvas data-x="${x.id}"></canvas><p>${f?`<b>${x.n}</b>${x.d}`:'<b>？？？</b>'+T('まだ観測していない')}</p></div>`}).join('')}
+    <button class="btn" id="gB">${back?T('戻る'):T('閉じる')}</button>`);
   document.querySelectorAll('.hrow canvas[data-x]').forEach(el=>{if(ST.found.includes(el.dataset.x))paintDex(el,el.dataset.x,64)});
   $('#gB').onclick=back||close;
 }
 
 /* ---------- 画面(オーバーレイ) ---------- */
-function open(h){$('#pn').innerHTML=h;$('#ov').classList.add('on');$('#pn').scrollTop=0;ptr=null}
+function open(h){$('#pn').innerHTML=h;TKL.dom($('#pn'));$('#ov').classList.add('on');$('#pn').scrollTop=0;ptr=null}
 function close(){$('#ov').classList.remove('on')}
 const SVG={
   help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.7 2.7c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg>',
@@ -2754,7 +2979,7 @@ const BGM1={on:()=>!!SET.bgm,toggle(){initAudio();if(SET.bgm){SET.bgmLast=SET.bg
   var NOTE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="sl" d="M3.5 3.5l17 17"/></svg>';
   var st=document.createElement('style');st.textContent='.bgm1{align-items:center;justify-content:center}.bgm1 svg{display:block;pointer-events:none}.bgm1 .sl{display:none}.bgm1.off .sl{display:inline}.bgm1.off svg{opacity:.45}';document.head.appendChild(st);
   // 隣のボタン(mirror)が隠れているときは一緒に隠れ、上下の位置もそろえる
-  function sync(){var on=BGM1.on();Array.prototype.forEach.call(document.querySelectorAll('.bgm1'),function(b){b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'BGMを消す':'BGMをつける');
+  function sync(){var on=BGM1.on();Array.prototype.forEach.call(document.querySelectorAll('.bgm1'),function(b){b.classList.toggle('off',!on);b.setAttribute('aria-label',on?T('BGMを消す'):T('BGMをつける'));
     var m=b._mirror;if(m){var cs=getComputedStyle(m);b.style.display=cs.display==='none'?'none':(b._disp||'');b.style.visibility=cs.visibility;if(b._ftop)b.style.top=m.offsetTop+'px';}});}
   function mk(cls,css,mirror,disp,ftop){var b=document.createElement('button');b.type='button';b.className=(cls?cls+' ':'')+'bgm1';b.innerHTML=NOTE;if(css)b.style.cssText=css;
     b._mirror=mirror||null;b._disp=disp||'';b._ftop=!!ftop;b.addEventListener('click',function(e){e.stopPropagation();BGM1.toggle();sync();});return b;}
@@ -2765,7 +2990,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ov').classList.contai
 /* 設定: ほかのゲームと同じ並び(音 → 記録の送信 → 更新内容 → ホーム画面に追加 → 消去) */
 function showSettings(back){
   const seg=(id,opts,cur)=>`<div class="seg" id="${id}">${opts.map((t,i)=>`<button data-v="${i}" class="${cur===i?'on':''}">${t}</button>`).join('')}</div>`;
+  const lp=TKL.pref(),lg=(v,t,ja)=>`<button data-v="${v}" class="${lp===v?'on':''}"${ja?' lang="ja"':''}>${t}</button>`;
   open(`<h2>設定</h2><div class="set">
+    <div class="srow lgrow"><span>🌐 言語</span><div class="seg" id="sLg">${lg('auto',T('自動'))}${lg('ja',$('#lgJa').textContent,1)}${lg('en','English')}</div></div>
     <div class="srow"><span>BGM</span>${seg('sB',['ON','OFF'],SET.bgm?0:1)}</div>
     <div class="srow"><span>効果音</span>${seg('sS',['ON','OFF'],SET.sound?0:1)}</div>
     <div class="srow"><span>振動</span>${seg('sV',['ON','OFF'],SET.vib?0:1)}</div>
@@ -2775,7 +3002,7 @@ function showSettings(back){
     ${canInstall()&&!isApp()?'<button class="rowBtn" id="sA"><span>📲 ホーム画面に追加</span><span class="rs">›</span></button>':''}
     <div class="srow"><span>記録のリセット</span><button class="dbtn" id="sX">リセット</button></div>
     <div class="srow" style="border:0"><span>すべて初期化</span><button class="dbtn" id="sW">初期化</button></div>
-  </div><button class="btn" id="sC">${back?'戻る':'閉じる'}</button>`);
+  </div><button class="btn" id="sC">${back?T('戻る'):T('閉じる')}</button>`);
   const again=()=>showSettings(back);
   document.querySelectorAll('#sB button').forEach(b=>b.onclick=()=>{initAudio();SET.bgm=+b.dataset.v===0?2:0;store(LS_SET,SET);if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});applyVol();again()});
   document.querySelectorAll('#sM button').forEach(b=>b.onclick=()=>{SET.bgmOld=+b.dataset.v;store(LS_SET,SET);progMode();again()});
@@ -2789,6 +3016,7 @@ function showSettings(back){
     });
     $('#sI').onclick=()=>openConsent(again);
   }
+  document.querySelectorAll('#sLg button').forEach(b=>b.onclick=()=>{if(b.dataset.v!==TKL.pref()){if(state==='play')saveSnap();TKL.set(b.dataset.v)}});   // 言語は全ゲーム共通。変えたら開き直す(途中の観測は残す)
   $('#sU').onclick=()=>showChangelog(again);
   if($('#sA'))$('#sA').onclick=()=>showAddHome(again);
   $('#sX').onclick=()=>{open(`<h2>記録のリセット</h2><p>ベスト・図鑑・実績・プレイ回数・リプレイと、途中の観測を消しますか?<br><span class="small">(設定はそのまま)</span></p><div class="row"><button class="btn" id="xN">やめる</button><button class="btn danger" id="xY">消す</button></div>`);
@@ -2807,7 +3035,8 @@ function verUnseen(){
 }
 function showChangelog(back){
   // 6本＋ポータル共通の見せ方: いちばん新しい更新だけ開いて見せ、それより前(同じ日のほかの更新も)は日付ごとにたたむ
-  const top={d:CHANGES[0][1],items:CHANGES[0][2]},days=[];CHANGES.slice(1).forEach(c=>{let g=days.find(x=>x.d===c[1]);if(!g){g={d:c[1],items:[]};days.push(g)}g.items=g.items.concat(c[2])});
+  const CH=TKL.lang==='ja'?CHANGELOG:CHANGELOG.filter(c=>c[TKL.lang]).map(c=>({v:c.v,d:c.d,items:c[TKL.lang]}));   // 日本語以外は、訳のある更新だけ
+  const top={d:CH[0].d,items:CH[0].items},days=[];CH.slice(1).forEach(c=>{let g=days.find(x=>x.d===c.d);if(!g){g={d:c.d,items:[]};days.push(g)}g.items=g.items.concat(c.items)});
   const ul=it=>`<ul>${it.map(x=>`<li>${x}</li>`).join('')}</ul>`,dt=d=>d.slice(5).replace('-','/');
   open(`<h2>📋 更新内容</h2><p><span class="chip">v${VER}</span></p><div class="log chg"><h3>✨ ${dt(top.d)}</h3>${ul(top.items)}${days.map(g=>`<details><summary>${dt(g.d)}</summary>${ul(g.items)}</details>`).join('')}</div><button class="btn" id="uB">戻る</button>`);
   ST.seenVer=VER;store(LS_ST,ST);refreshTitle();
@@ -2815,14 +3044,14 @@ function showChangelog(back){
 }
 /* 遊び方: 文章ではなく図で */
 const HELP=[
-  ['move','<b>指をすべらせて動く</b>動いたぶんだけ、宇宙の時間が進む。速く動けば早送り'],
-  ['stop','<b>指を止めると、宇宙も止まる</b>点線は弾がこれから進む道。ゆっくり考えてよけよう'],
-  ['hit','<b>当たり判定は、まん中の点だけ</b>残機がなくなると観測終了'],
-  ['dop','<b>近づく弾は青、遠ざかる弾は赤</b>色で、危ない弾がひと目でわかる'],
-  ['quantum','<b>緑の菱形を集める</b>パワーが上がって、撃てる光子が増える'],
-  ['grav','<b>重い天体は、なんでも引き寄せる</b>弾も光子も、あなたも曲がる。光子を曲げて当てよう'],
-  ['graze','<b>弾をかすめる</b>点が入り、宇宙が歌い出す'],
-  ['hole','<b>ブラックホールのまん中はさけて</b>地平線に落ちるとミス']
+  ['move','<b>'+T('指をすべらせて動く')+'</b>'+T('動いたぶんだけ、宇宙の時間が進む。速く動けば早送り')],
+  ['stop','<b>'+T('指を止めると、宇宙も止まる')+'</b>'+T('点線は弾がこれから進む道。ゆっくり考えてよけよう')],
+  ['hit','<b>'+T('当たり判定は、まん中の点だけ')+'</b>'+T('残機がなくなると観測終了')],
+  ['dop','<b>'+T('近づく弾は青、遠ざかる弾は赤')+'</b>'+T('色で、危ない弾がひと目でわかる')],
+  ['quantum','<b>'+T('緑の菱形を集める')+'</b>'+T('パワーが上がって、撃てる光子が増える')],
+  ['grav','<b>'+T('重い天体は、なんでも引き寄せる')+'</b>'+T('弾も光子も、あなたも曲がる。光子を曲げて当てよう')],
+  ['graze','<b>'+T('弾をかすめる')+'</b>'+T('点が入り、宇宙が歌い出す')],
+  ['hole','<b>'+T('ブラックホールのまん中はさけて')+'</b>'+T('地平線に落ちるとミス')]
 ];
 function paintHelp(el,k){
   const px=64,c=miniCv(el,px),m=px/2;
@@ -2844,19 +3073,19 @@ function paintHelp(el,k){
 }
 function showHelp(back){
   open(`<h2>遊び方</h2>${HELP.map(r=>`<div class="hrow"><canvas data-h="${r[0]}"></canvas><p>${r[1]}</p></div>`).join('')}
-    <button class="btn" id="hB">${back?'戻る':'閉じる'}</button>`);
+    <button class="btn" id="hB">${back?T('戻る'):T('閉じる')}</button>`);
   document.querySelectorAll('.hrow canvas[data-h]').forEach(el=>paintHelp(el,el.dataset.h));
   $('#hB').onclick=back||close;
 }
 
 /* ---------- ひとことヒント(はじめてのときだけ、遊びながら) ---------- */
 const TIPS={
-  move:['指をすべらせて動こう','動いたぶんだけ、宇宙の時間が進む'],
-  stop:['指を止めると、宇宙も止まる','点線は、弾がこれから進む道'],
-  quantum:['緑の菱形はエネルギー','集めるとパワーが上がり、光子が増える'],
-  dm:['暗黒物質がひそんでいる','弾も光も、あなたも引き寄せる'],
-  graze:['かすめると、宇宙が歌う','ギリギリでよけるほど点が入る'],
-  boss:['重力源があらわれた','重いものほど、まわりの時間はゆっくり流れる']
+  move:[T('指をすべらせて動こう'),T('動いたぶんだけ、宇宙の時間が進む')],
+  stop:[T('指を止めると、宇宙も止まる'),T('点線は、弾がこれから進む道')],
+  quantum:[T('緑の菱形はエネルギー'),T('集めるとパワーが上がり、光子が増える')],
+  dm:[T('暗黒物質がひそんでいる'),T('弾も光も、あなたも引き寄せる')],
+  graze:[T('かすめると、宇宙が歌う'),T('ギリギリでよけるほど点が入る')],
+  boss:[T('重力源があらわれた'),T('重いものほど、まわりの時間はゆっくり流れる')]
 };
 let tipQ=[],tipNow=null,tipT=0;
 function tip(k){if(RP||ST.tips[k])return;ST.tips[k]=1;store(LS_ST,ST);tipQ.push(k)}
@@ -2911,12 +3140,12 @@ function gameOver(reason){
   sendLog(reason||'over');
   if(reason==='giveup')showResult();else deathStart();
 }
-const fmtT=s=>{s=Math.round(s);return Math.floor(s/60)+'分'+String(s%60).padStart(2,'0')+'秒'};
+const fmtT=s=>{s=Math.round(s);return T('{0}分{1}秒',Math.floor(s/60),String(s%60).padStart(2,'0'))};
 function showResult(){
   const stat=(l,v)=>`<div class="stat"><span>${l}</span><b>${v}</b></div>`,fresh=G.found.filter(id=>DEX.some(x=>x.id===id));
   open(`<div class="chl">OBSERVATION END</div><h2>観測終了</h2>
     <div class="big" id="rS">0</div>${G.newBest?'<div class="nrec">🎉 最高記録</div>':`<p class="small">BEST ${ST.best.toLocaleString()}</p>`}
-    <div style="margin-top:8px">${stat('到達した深さ',loop+1)}${stat('倒した粒子',G.kills)}${stat('かすった回数',grazeTotal)}${stat('最高のパワー','n='+G.maxPow)}${stat('観測していた時間',fmtT(G.sec))}</div>
+    <div style="margin-top:8px">${stat(T('到達した深さ'),loop+1)}${stat(T('倒した粒子'),G.kills)}${stat(T('かすった回数'),grazeTotal)}${stat(T('最高のパワー'),'n='+G.maxPow)}${stat(T('観測していた時間'),fmtT(G.sec))}</div>
     ${fresh.length?`<p class="small" style="margin-top:12px">はじめて観測したもの</p><div class="nfr">${fresh.map(id=>`<span><canvas data-x="${id}"></canvas>${DEX.find(x=>x.id===id).s}</span>`).join('')}</div>`:''}
     <button class="btn pri" id="rA">もう一度</button><button class="btn" id="rT">タイトルへ</button>`);
   document.querySelectorAll('.nfr canvas').forEach(el=>paintDex(el,el.dataset.x,44));
@@ -2930,8 +3159,8 @@ function refreshTitle(){
   const hc=hasCont();
   $('#tCont').classList.toggle('hidden',!hc);
   $('#tNew').classList.toggle('pri',!hc);
-  const b=$('#ver'),nw=verUnseen();b.textContent='v'+VER+(nw?' ・ 更新内容を見る':'');b.classList.toggle('new',nw);
-  $('#tBest').innerHTML=ST.best?`BEST <b>${ST.best.toLocaleString()}</b>　いちばん深く <b>${ST.bestDepth||1}</b>`:'';
+  const b=$('#ver'),nw=verUnseen();b.textContent='v'+VER+(nw?T(' ・ 更新内容を見る'):'');b.classList.toggle('new',nw);
+  $('#tBest').innerHTML=ST.best?`BEST <b>${ST.best.toLocaleString()}</b>　${T('いちばん深く')} <b>${ST.bestDepth||1}</b>`:'';
   $('#a2hChip').classList.toggle('hidden',!canInstall()||isApp()||!!ST.a2h||(ST.games||0)<1);
 }
 function showTitle(){deathStop();
@@ -2988,7 +3217,7 @@ function paintTitleLogo(){
   const c=el.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
   drawLogo(c,w/2,h*0.68,Math.min(60,w*0.15));
 }
-$('#tCont').onclick=()=>{if(!restoreSnap())return;state='play';recResume();hideTitle();setBanner('観測を再開','時空の深さ '+(loop+1));achDay()};
+$('#tCont').onclick=()=>{if(!restoreSnap())return;state='play';recResume();hideTitle();setBanner(T('観測を再開'),T('時空の深さ {0}',loop+1));achDay()};
 $('#tNew').onclick=()=>{
   if(hasCont()){open(`<h2>新しく始める</h2><p>途中の観測は終わりになります</p><div class="row"><button class="btn" id="nN">やめる</button><button class="btn pri" id="nY">始める</button></div>`);
     $('#nN').onclick=close;$('#nY').onclick=()=>{if(restoreSnap()){sendLog('quit')}close();startNew()};}
@@ -2997,17 +3226,40 @@ $('#tNew').onclick=()=>{
 $('#tGal').onclick=()=>showGallery(null);$('#tAch').onclick=()=>showAch(null);
 $('#tSet').onclick=()=>showSettings(null);$('#tHelp').onclick=()=>showHelp(null);
 $('#ver').onclick=()=>showChangelog(null);
-if(/github\.io$/.test(location.hostname))$('#tPortal').classList.remove('hidden');
+if(TKL.home)$('#tPortal').classList.remove('hidden');   // 一覧へ戻る(自分の公開ページのときだけ)
 
 /* ---------- ホーム画面に追加(ほかのゲームと同じ) ---------- */
 let A2H=null,INSTALLED=false;
-function canInstall(){return/github\.io$/.test(location.hostname)||location.protocol==='https:'&&!/claude|anthropic|claudeusercontent/.test(location.hostname)}
+function canInstall(){return TKL.home}   // インストールの案内は自分の公開ページ(github.io)だけ。itch.io などでは出さない
 function isIos(){return/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
 /*A2HI-BEGIN*/
 /* ===== iPhone・iPad の「ホーム画面に追加」の案内（ポータルとゲームで同じもの） =====
    - iPhone ではページの側から追加できない。押しても何も起きないボタンは出さず、手順を最初から番号つきで見せる
    - 押す場所は iOS の版とブラウザで違う: iOS 27 の Safari = アドレスの左の ≡、iOS 26 = アドレスの右の ⋯、それより前 = 下の共有ボタン
      （iOS 26 以降は UA の「iPhone OS」が 18_6 で止まっているので、Safari の Version/ で見分ける） */
+var A2T=window.TKL?TKL.t:function(s){var a=arguments;return s.replace(/\{(\d)\}/g,function(m,i){return a[+i+1];});};
+if(window.TKL)TKL.add('en',{
+  '「共有」{0}を押す':'Tap {0} Share',
+  '「ホーム画面に追加」{0}を押す':'Tap {0} Add to Home Screen',
+  '見えないときは、先に「表示を増やす」{0}':'If you don’t see it, scroll down or tap {0} first',
+  '見えないときは、一覧を下へ動かします':'If you don’t see it, scroll down the list',
+  '右上の「追加」を押す':'Tap Add at the top right',
+  '画面のすみの {0} などのメニューを開く':'Open the menu in the corner ({0} or similar)',
+  '「Safariで開く」などを押す':'Tap “Open in Safari” or similar',
+  '開いた画面に出る、続きの手順へ':'Follow the steps on the page that opens',
+  'アドレスの右の {0} を押す':'Tap {0} to the right of the address',
+  'ブラウザのメニューを開いて、「共有」{0}を押す':'Open the browser menu and tap {0} Share',
+  'うまくいかないときは、Safariでこのページを開いてください':'If that doesn’t work, open this page in Safari',
+  '画面の上の {0} を押す':'Tap {0} at the top of the screen',
+  '画面の下、アドレスの左の {0} を押す':'Tap {0} at the bottom, left of the address',
+  '画面の下、アドレスの右の {0} を押す':'Tap {0} at the bottom, right of the address',
+  '画面の下の {0} を押す':'Tap {0} at the bottom of the screen',
+  '「ウェブアプリとして開く」はオンのままで':'Leave “Open as Web App” on',
+  '下に {0} が見えていたら、それを押して手順3へ':'If you see {0} at the bottom, tap it and go to step 3',
+  'アプリの中の画面からは追加できません<br>ブラウザで開き直してください':'You can’t add it from inside this app<br>Please open it in your browser',
+  'アイコンを追加すると、全画面で遊べます<br>{0}のボタンで追加します':'Add the icon to play full screen<br>using the buttons in {0}',
+  'ブラウザ':'your browser'
+});
 function a2hIsIos(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 function a2hKind(){var u=navigator.userAgent,v=+((u.match(/Version\/(\d+)/)||[])[1]||0);
   if(/\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/.test(u)||!/Safari\//.test(u))return 'app';
@@ -3022,14 +3274,14 @@ function a2hG(k){return '<svg class="a2ic" viewBox="0 0 24 24" fill="none" strok
 /* ブラウザの細い帯の絵。on = 押すところ */
 function a2hBar(a){return '<div class="a2bar" aria-hidden="true">'+a.map(function(x){return x==='url'?'<span class="u">'+location.hostname+'</span>':'<span class="'+(x[0]==='*'?'on':'')+'">'+a2hG(x.replace('*',''))+'</span>';}).join('')+'</div>';}
 function a2hIos(){
-  var k=a2hKind(),sh='「共有」'+a2hG('share')+'を押す',add=['「ホーム画面に追加」'+a2hG('plus')+'を押す','見えないときは、先に「表示を増やす」'+a2hG('down')],fin=['右上の「追加」を押す'],s,n='';
-  if(k==='app'){s=[['画面のすみの '+a2hG('dots')+' などのメニューを開く'],['「Safariで開く」などを押す'],['開いた画面に出る、続きの手順へ']];}
-  else if(k==='chrome'){s=[['アドレスの右の '+a2hG('share')+' を押す',a2hBar(['url','*share'])],add,fin];}
-  else if(k==='other'){s=[['ブラウザのメニューを開いて、'+sh],add,fin];n='うまくいかないときは、Safariでこのページを開いてください';}
-  else if(k==='pad'){s=[['画面の上の '+a2hG('share')+' を押す',a2hBar(['back','url','*share'])],add,fin];}
-  else if(k==='s27'){s=[['画面の下、アドレスの左の '+a2hG('menu')+' を押す',a2hBar(['back','*menu','url','tabs'])],[sh],add,[fin[0],'「ウェブアプリとして開く」はオンのままで']];n='下に '+a2hG('share')+' が見えていたら、それを押して手順3へ';}
-  else if(k==='s26'){s=[['画面の下、アドレスの右の '+a2hG('dots')+' を押す',a2hBar(['back','url','*dots'])],[sh],add,[fin[0],'「ウェブアプリとして開く」はオンのままで']];n='下に '+a2hG('share')+' が見えていたら、それを押して手順3へ';}
-  else{s=[['画面の下の '+a2hG('share')+' を押す',a2hBar(['back','*share','tabs']).replace('a2bar','a2bar ev')],['「ホーム画面に追加」'+a2hG('plus')+'を押す','見えないときは、一覧を下へ動かします'],fin];}
+  var k=a2hKind(),T=A2T,g=a2hG,home=T('「ホーム画面に追加」{0}を押す',g('plus')),sh=T('「共有」{0}を押す',g('share')),add=[home,T('見えないときは、先に「表示を増やす」{0}',g('down'))],fin=[T('右上の「追加」を押す')],web=T('「ウェブアプリとして開く」はオンのままで'),low=T('下に {0} が見えていたら、それを押して手順3へ',g('share')),s,n='';
+  if(k==='app'){s=[[T('画面のすみの {0} などのメニューを開く',g('dots'))],[T('「Safariで開く」などを押す')],[T('開いた画面に出る、続きの手順へ')]];}
+  else if(k==='chrome'){s=[[T('アドレスの右の {0} を押す',g('share')),a2hBar(['url','*share'])],add,fin];}
+  else if(k==='other'){s=[[T('ブラウザのメニューを開いて、「共有」{0}を押す',g('share'))],add,fin];n=T('うまくいかないときは、Safariでこのページを開いてください');}
+  else if(k==='pad'){s=[[T('画面の上の {0} を押す',g('share')),a2hBar(['back','url','*share'])],add,fin];}
+  else if(k==='s27'){s=[[T('画面の下、アドレスの左の {0} を押す',g('menu')),a2hBar(['back','*menu','url','tabs'])],[sh],add,[fin[0],web]];n=low;}
+  else if(k==='s26'){s=[[T('画面の下、アドレスの右の {0} を押す',g('dots')),a2hBar(['back','url','*dots'])],[sh],add,[fin[0],web]];n=low;}
+  else{s=[[T('画面の下の {0} を押す',g('share')),a2hBar(['back','*share','tabs']).replace('a2bar','a2bar ev')],[home,T('見えないときは、一覧を下へ動かします')],fin];}
   return '<ol class="a2i">'+s.map(function(x){return '<li><div>'+x[0]+(x[1]?(x[1][0]==='<'?x[1]:'<small>'+x[1]+'</small>'):'')+'</div></li>';}).join('')+'</ol>'+(n?'<p class="a2in">'+n+'</p>':'');}
 (function(){
   var st=document.createElement('style');st.textContent='.a2i{list-style:none;counter-reset:a;margin:0;padding:0;width:100%;text-align:left;font-size:16px;line-height:1.5}'
@@ -3049,17 +3301,17 @@ function a2hIos(){
   var go=document.getElementById('instGo'),to=document.getElementById('instSteps');if(!go||!to||!a2hIsIos())return;
   var b=go.parentNode,fx=b.querySelector('ul'),ld=b.querySelector('p');
   b.classList.add('a2s');go.style.display='none';if(fx)fx.style.display='none';
-  if(ld)ld.innerHTML=a2hKind()==='app'?'アプリの中の画面からは追加できません<br>ブラウザで開き直してください':'アイコンを追加すると、全画面で遊べます<br>'+(a2hKind()==='chrome'?'Chrome':/^s|pad/.test(a2hKind())?'Safari':'ブラウザ')+'のボタンで追加します';
+  if(ld)ld.innerHTML=a2hKind()==='app'?A2T('アプリの中の画面からは追加できません<br>ブラウザで開き直してください'):A2T('アイコンを追加すると、全画面で遊べます<br>{0}のボタンで追加します',a2hKind()==='chrome'?'Chrome':/^s|pad/.test(a2hKind())?'Safari':A2T('ブラウザ'));
   to.innerHTML=a2hIos();
 })();
 /*A2HI-END*/
-function instSteps(){return isIos()?a2hIos('<i>›</i>',' class="a2note"'):'<div class="a2h"><b>⋮</b><i>›</i><b>📲 ホーム画面に追加</b></div><p class="a2note">Chromeの右上 ⋮ から</p>'}
+function instSteps(){return isIos()?a2hIos('<i>›</i>',' class="a2note"'):'<div class="a2h"><b>⋮</b><i>›</i><b>'+T('📲 ホーム画面に追加')+'</b></div><p class="a2note">'+T('Chromeの右上 ⋮ から')+'</p>'}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();A2H=e});
 addEventListener('appinstalled',()=>{A2H=null;ST.a2h=1;store(LS_ST,ST);instDone();refreshTitle()});
 try{navigator.getInstalledRelatedApps&&navigator.getInstalledRelatedApps().then(a=>{INSTALLED=a.length>0}).catch(()=>{})}catch(e){}
-function instDone(){if($('#instOv').classList.contains('hidden'))return;$('#instGo').classList.add('hidden');$('#instSteps').innerHTML='<div class="a2h"><b>✅ 追加しました</b></div><p class="a2note">ホーム画面の PHOTON のアイコンから開いてください</p>';$('#instSkip').textContent='このままブラウザで遊ぶ'}
+function instDone(){if($('#instOv').classList.contains('hidden'))return;$('#instGo').classList.add('hidden');$('#instSteps').innerHTML='<div class="a2h"><b>'+T('✅ 追加しました')+'</b></div><p class="a2note">'+T('ホーム画面の PHOTON のアイコンから開いてください')+'</p>';$('#instSkip').textContent=T('このままブラウザで遊ぶ')}
 function instShow(){
-  if(!canInstall()||isApp())return false;
+  if(!canInstall()||isApp()||TKL.switched())return false;
   try{if(sessionStorage.getItem('tkcy3_portal'))return false}catch(e){}   // ゲームポータルから来たときは、ポータルの側で案内している
   if(ST.a2hAsked)return false;
   $('#instOv').classList.remove('hidden');return true;
@@ -3067,13 +3319,13 @@ function instShow(){
 $('#instGo').onclick=()=>{
   ST.a2h=1;store(LS_ST,ST);
   if(A2H){const e=A2H;A2H=null;e.prompt();e.userChoice.then(r=>{if(r&&r.outcome==='accepted')instDone();else $('#instSteps').innerHTML=instSteps()}).catch(()=>{});return}
-  $('#instSteps').innerHTML=INSTALLED?'<div class="a2h"><b>✅ もう入っています</b></div><p class="a2note">ホーム画面かアプリ一覧の PHOTON から開いてください</p>':instSteps();
+  $('#instSteps').innerHTML=INSTALLED?'<div class="a2h"><b>'+T('✅ もう入っています')+'</b></div><p class="a2note">'+T('ホーム画面かアプリ一覧の PHOTON から開いてください')+'</p>':instSteps();
 };
 $('#instSkip').onclick=()=>{ST.a2hAsked=1;store(LS_ST,ST);$('#instOv').classList.add('hidden');bootNext()};
 function showAddHome(back){
   ST.a2h=1;store(LS_ST,ST);refreshTitle();
   if(A2H){const e=A2H;A2H=null;close();e.prompt();e.userChoice.then(()=>refreshTitle()).catch(()=>{});return}
-  open(`<h2>📲 ホーム画面に追加</h2>${INSTALLED?'<div class="a2h"><b>✅ もう入っています</b></div>':instSteps()}<button class="btn" id="aB">${back?'戻る':'閉じる'}</button>`);
+  open(`<h2>📲 ホーム画面に追加</h2>${INSTALLED?'<div class="a2h"><b>✅ もう入っています</b></div>':instSteps()}<button class="btn" id="aB">${back?T('戻る'):T('閉じる')}</button>`);
   $('#aB').onclick=back||close;
 }
 $('#a2hGo').onclick=()=>showAddHome(null);
@@ -3093,7 +3345,7 @@ function sendLog(ev){
   if(!shareOn()||!G)return;
   try{
     const d={v:VER,vh:(G.vh||[]).join('>'),id:devId(),ev,score,depth:loop+1,kills:G.kills,bosses:G.bosses,graze:grazeTotal,lv:G.maxPow,hits:G.hits,
-      sec:Math.round(G.sec),wsec:Math.round(worldT),ach:achGot(),games:ST.games,app:isApp()?1:0};
+      sec:Math.round(G.sec),wsec:Math.round(worldT),ach:achGot(),games:ST.games,app:isApp()?1:0,lang:TKL.lang};
     const body=new URLSearchParams();body.append(SHARE_ENTRY,JSON.stringify(d));
     TKCS.post(SHARE_URL, body);   // offline: kept on the phone and sent when the connection is back
   }catch(e){}
@@ -3173,7 +3425,7 @@ function drawDeath(){   // むき出しの核だけが残り、その光がゆ�
 function drawDeathText(){
   const D=DEATH;if(!D||D.t<D.tEnd+0.3)return;
   const a=Math.min(1,(D.t-D.tEnd-0.3)/1.6);
-  txt('観測終了',W/2,H*0.42,22,'rgba(235,242,255,'+(a*0.95)+')','center',800);
+  txt(T('観測終了'),W/2,H*0.42,22,'rgba(235,242,255,'+(a*0.95)+')','center',800);
 }
 document.addEventListener('pointerdown',()=>{if(state==='over'&&DEATH&&!DEATH.shown&&DEATH.t>2.0){DEATH.shown=true;if(RP)rpEndPanel();else showResult()}},true);
 
@@ -3296,7 +3548,7 @@ function rpStart(rec,ci){
   deathStop();close();hideTitle();document.body.classList.add('onReplay');
   rpSeekCP(ci);rpFit();
   state='play';ptr=null;timeF=1;tfEff=1;banner=null;music.reset();
-  const c=rec.cps[ci];setBanner(c.k==='b'?'リプレイ — '+BOSS_INFO[c.boss].name:'リプレイ — 時空の深さ '+c.depth,'スワイプで早送り・巻き戻し');
+  const c=rec.cps[ci];setBanner(c.k==='b'?T('リプレイ — {0}',BOSS_INFO[c.boss].name):T('リプレイ — 時空の深さ {0}',c.depth),T('スワイプで早送り・巻き戻し'));
   rpUI();
 }
 function rpSeekCP(ci){
@@ -3364,7 +3616,7 @@ function rpDraw(dt){
   if(!RP||!RP.rec)return;
   const R=RP.rec,rate=RP.rate,by=H-SAB-96;
   // 上: いまの速さ
-  const lab=rate===0?'❚❚ 一時停止':rate<0?'⏪ ×'+(-rate).toFixed(rate>-2?1:0):rate===1?'▶ ×1':'⏩ ×'+rate.toFixed(rate<2?1:0);
+  const lab=rate===0?T('❚❚ 一時停止'):rate<0?'⏪ ×'+(-rate).toFixed(rate>-2?1:0):rate===1?'▶ ×1':'⏩ ×'+rate.toFixed(rate<2?1:0);
   ctx.fillStyle='rgba(8,12,30,0.6)';const tw=150;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(W/2-tw/2,58+SAT,tw,26,13);else ctx.rect(W/2-tw/2,58+SAT,tw,26);ctx.fill();
   txt('REPLAY  '+lab,W/2,76+SAT,12,'rgba(220,232,255,0.95)','center',800);
   // 下: どこまで見たか(中間地点の目じるしつき)
@@ -3375,17 +3627,17 @@ function rpDraw(dt){
   const mm=t=>{t=Math.max(0,Math.round(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
   txt(mm(RP.el)+' / '+mm(RP.tot),x1,y-8,11,'rgba(180,200,240,0.8)','right',500);
   // 止まって考えていたところ
-  if(RP.hint>0){const a=Math.min(1,RP.hint);txt('← 巻き戻し　　スワイプ　　早送り →',W/2,H*0.62,13,'rgba(220,232,255,'+(0.9*a)+')','center',800);txt('タップで一時停止',W/2,H*0.62+22,12,'rgba(200,215,250,'+(0.8*a)+')','center',500)}
+  if(RP.hint>0){const a=Math.min(1,RP.hint);txt(T('← 巻き戻し　　スワイプ　　早送り →'),W/2,H*0.62,13,'rgba(220,232,255,'+(0.9*a)+')','center',800);txt(T('タップで一時停止'),W/2,H*0.62+22,12,'rgba(200,215,250,'+(0.8*a)+')','center',500)}
 }
 function rpUI(){
   let u=$('#rpUI');
-  if(!u){u=document.createElement('div');u.id='rpUI';u.innerHTML='<button id="rpX">✕ もどる</button>';document.body.appendChild(u);
+  if(!u){u=document.createElement('div');u.id='rpUI';u.innerHTML='<button id="rpX">'+T('✕ もどる')+'</button>';document.body.appendChild(u);
     $('#rpX').onclick=e=>{e.stopPropagation();rpExit()}}
   u.classList.remove('hidden');
 }
 function rpEndPanel(){
   if(!RP)return;RP.rate=RP.base=0;
-  open(`<div class="chl">REPLAY</div><h2>リプレイ終了</h2><p class="small">点数 ${RP.rec.score.toLocaleString()} ・ 深さ ${RP.rec.depth}</p>
+  open(`<div class="chl">REPLAY</div><h2>リプレイ終了</h2><p class="small">${T('点数 {0} ・ 深さ {1}',RP.rec.score.toLocaleString(),RP.rec.depth)}</p>
     <button class="btn pri" id="reA">この場面をもう一度</button><button class="btn" id="reL">ほかの場面を選ぶ</button><button class="btn" id="reT">タイトルへ</button>`);
   $('#reA').onclick=()=>{const r=RP.rec,c=RP.ci;rpStart(r,c)};
   $('#reL').onclick=()=>{const r=RP.rec,id=RP.id;rpExit();rpScenes(r,id)};
@@ -3402,20 +3654,20 @@ function rpExit(){
 /* タイトルの「リプレイ」: 上位3つ → 見たい場面 */
 function rpList(){
   const m=rpMeta(),d=t=>{const x=new Date(t);return(x.getMonth()+1)+'/'+x.getDate()};
-  const rows=m.map((x,i)=>`<button class="btn rpRow" data-id="${x.id}"><b>${['🥇','🥈','🥉'][i]||''} ${x.score.toLocaleString()}</b><span>深さ ${x.depth}・${d(x.date)}</span></button>`).join('');
+  const rows=m.map((x,i)=>`<button class="btn rpRow" data-id="${x.id}"><b>${['🥇','🥈','🥉'][i]||''} ${x.score.toLocaleString()}</b><span>${T('深さ {0}・{1}',x.depth,d(x.date))}</span></button>`).join('');
   open(`<div class="chl">REPLAY</div><h2>リプレイ</h2>
     ${m.length?`<p class="small">点数の高い3回の観測が残ります。止まって考えていた時間は消え、宇宙の時間 ×1 で流れます</p>${rows}`:`<p class="small">まだリプレイがありません。これからの観測のうち、点数の高い3回ぶんが自動で残ります</p>`}
     <button class="btn" id="rpC">閉じる</button>`);
   $('#rpC').onclick=close;
   document.querySelectorAll('.rpRow').forEach(el=>el.onclick=()=>{
-    const id=el.dataset.id;el.disabled=true;el.lastChild.textContent='読み込み中…';
-    RDB.get(id).then(r=>{if(r&&r.n)rpScenes(r,id);else{el.lastChild.textContent='読み込めませんでした'}}).catch(()=>{el.lastChild.textContent='読み込めませんでした'})});
+    const id=el.dataset.id;el.disabled=true;el.lastChild.textContent=T('読み込み中…');
+    RDB.get(id).then(r=>{if(r&&r.n)rpScenes(r,id);else{el.lastChild.textContent=T('読み込めませんでした')}}).catch(()=>{el.lastChild.textContent=T('読み込めませんでした')})});
 }
 function rpScenes(r,id){
   const chips=r.cps.map((c,i)=>({c,i})).filter(o=>o.c.k==='s'||o.c.k==='d'||o.c.k==='b'||(o.c.k==='c'&&o.i===0));
-  const vs=(r.vers||[r.ver]).filter(v=>v!==VER),old=vs.length?`<p class="small" style="color:#ffd9a0">前の版(v${vs.join('・v')})で遊んだ部分があります。その部分は少しずれることがあります</p>`:'';
-  open(`<div class="chl">REPLAY</div><h2>どこから見る？</h2><p class="small">点数 ${r.score.toLocaleString()} ・ 深さ ${r.depth}</p>${old}
-    <div class="rpChips">${chips.map(o=>`<button data-i="${o.i}" class="${o.c.k==='b'?'b':''}">${o.c.k==='b'?'⚠ '+BOSS_INFO[o.c.boss].name:'深さ '+o.c.depth}</button>`).join('')}</div>
+  const vs=(r.vers||[r.ver]).filter(v=>v!==VER),old=vs.length?`<p class="small" style="color:#ffd9a0">${T('前の版(v{0})で遊んだ部分があります。その部分は少しずれることがあります',vs.join('・v'))}</p>`:'';
+  open(`<div class="chl">REPLAY</div><h2>どこから見る？</h2><p class="small">${T('点数 {0} ・ 深さ {1}',r.score.toLocaleString(),r.depth)}</p>${old}
+    <div class="rpChips">${chips.map(o=>`<button data-i="${o.i}" class="${o.c.k==='b'?'b':''}">${o.c.k==='b'?'⚠ '+BOSS_INFO[o.c.boss].name:T('深さ {0}',o.c.depth)}</button>`).join('')}</div>
     <button class="btn" id="rpBk">もどる</button>`);
   $('#rpBk').onclick=rpList;
   document.querySelectorAll('.rpChips button').forEach(el=>el.onclick=()=>{initAudio();rpStart(r,+el.dataset.i);RP.id=id});
@@ -3521,7 +3773,7 @@ window.__P={get state(){return state},get score(){return score},get bullets(){re
   start(){startNew()},title(){showTitle()},spawn(k,x,y){return spawnEnemy(k,x,y)},skipToBoss(k){loop=k;dirPhase='waves';phaseBars=WAVE_BARS+5;enemies.length=0},get G(){return G},get ST(){return ST},get ACH(){return ACH}};
 }
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator&&TKL.home){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 <script>addEventListener('DOMContentLoaded',function(){requestAnimationFrame(function(){document.documentElement.classList.remove('tkboot');});});</script>
 </body>
 </html>

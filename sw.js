@@ -3,7 +3,7 @@
 // - 消すのは自分の古い保存（photon-…）だけ。同じサイトのほかのゲームの保存には触らない
 // - 書体は一度読み込んだものを保存して、オフラインでも使う
 // - 絵文字の絵（emo/）は中身が変わらないので、別の保存（photon-emo）に一度だけ入れて、更新しても消さない
-const P='photon-',C=P+'v97',RT=P+'rt',EMO=P+'emo',WAIT=3000,FILES=['./','./index.html','./manifest.json','./icon-192-v4.png','./icon-512-v4.png'];
+const P='photon-',C=P+'v98',RT=P+'rt',EMO=P+'emo',WAIT=3000,FILES=['./','./index.html','./manifest.json','./icon-192-v4.png','./icon-512-v4.png'];
 const SCOPE=new URL(self.registration.scope).pathname;
 const EXT={fixed:/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com)\//,fresh:null};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting();});
